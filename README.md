@@ -5,7 +5,7 @@ Contract between the ctOS console and controllable devices.
 - `openapi.yaml`: REST API (`/api/v1`).
 - `asyncapi.yaml`: WebSocket (`/ws/v1`).
 - `src/`: TypeScript types and `validateCommand`, published as `@ctos/contract`.
-- `mock/`: reference server with simulated devices (two Buddy robots, two rovers).
+- `mock/`: Express reference server with simulated devices (two Buddy robots, two rovers).
 
 ## Use
 

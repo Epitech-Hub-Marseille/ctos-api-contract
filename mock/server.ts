@@ -4,7 +4,8 @@
  * Run with: npm run mock (env: PORT, CTOS_TOKEN).
  */
 import { randomUUID } from "node:crypto";
-import { createServer, type IncomingMessage, type ServerResponse } from "node:http";
+import { createServer } from "node:http";
+import express, { type NextFunction, type Request, type Response } from "express";
 import { WebSocketServer, type WebSocket } from "ws";
 import {
   validateCommand,
@@ -25,26 +26,6 @@ const ORDER_DURATION_MS = 1500;
 const devices = new Map(createSimulatedDevices().map((entry) => [entry.device.id, entry]));
 const commands = new Map<string, CommandRecord[]>();
 const subscriptions = new Map<WebSocket, Set<string>>();
-
-function json(res: ServerResponse, status: number, body: unknown): void {
-  res.writeHead(status, {
-    "content-type": "application/json",
-    "access-control-allow-origin": "*",
-    "access-control-allow-headers": "authorization, content-type",
-    "access-control-allow-methods": "GET, POST, OPTIONS",
-  });
-  res.end(JSON.stringify(body));
-}
-
-function fail(res: ServerResponse, status: number, code: ApiError["code"], message: string): void {
-  json(res, status, { code, message } satisfies ApiError);
-}
-
-async function readBody(req: IncomingMessage): Promise<unknown> {
-  const chunks: Buffer[] = [];
-  for await (const chunk of req) chunks.push(chunk as Buffer);
-  return JSON.parse(Buffer.concat(chunks).toString() || "{}");
-}
 
 function broadcast(deviceId: string, message: ServerMessage): void {
   for (const [socket, ids] of subscriptions) {
@@ -99,45 +80,60 @@ function runCommand(record: CommandRecord, requestId?: string): void {
   setTimeout(() => updateRecord(record, "succeeded", requestId), ORDER_DURATION_MS);
 }
 
-const server = createServer(async (req, res) => {
-  const url = new URL(req.url ?? "/", `http://${req.headers.host}`);
-  if (req.method === "OPTIONS") return json(res, 204, {});
-  if (req.headers.authorization !== `Bearer ${TOKEN}`) {
-    return fail(res, 401, "unauthorized", "Missing or invalid bearer token");
-  }
+const app = express();
+app.use(express.json());
 
-  const segments = url.pathname.split("/").filter(Boolean); // ["api","v1","devices",id,...]
-  if (segments[0] !== "api" || segments[1] !== "v1") return fail(res, 404, "not_found", "Unknown route");
-  const [, , resource, deviceId, sub, commandId] = segments;
-
-  try {
-    if (req.method === "GET" && resource === "protocols" && !deviceId) return json(res, 200, protocols);
-    if (req.method === "GET" && resource === "devices" && !deviceId) {
-      return json(res, 200, [...devices.values()].map((entry) => entry.device));
-    }
-    const entry = deviceId ? devices.get(deviceId) : undefined;
-    if (resource === "devices" && deviceId && !entry) {
-      return fail(res, 404, "not_found", `Unknown device "${deviceId}"`);
-    }
-    if (entry && req.method === "GET" && !sub) return json(res, 200, entry.device);
-    if (entry && req.method === "GET" && sub === "capabilities") return json(res, 200, entry.capabilities);
-    if (entry && req.method === "GET" && sub === "commands" && !commandId) {
-      return json(res, 200, commands.get(entry.device.id) ?? []);
-    }
-    if (entry && req.method === "GET" && sub === "commands" && commandId) {
-      const found = (commands.get(entry.device.id) ?? []).find((record) => record.id === commandId);
-      return found ? json(res, 200, found) : fail(res, 404, "not_found", `Unknown command "${commandId}"`);
-    }
-    if (entry && req.method === "POST" && sub === "commands") {
-      const { record, error } = submitCommand(entry.device.id, (await readBody(req)) as CommandRequest);
-      if (error) return fail(res, error.code === "device_offline" ? 409 : 400, error.code, error.message);
-      return json(res, 202, record);
-    }
-    return fail(res, 404, "not_found", "Unknown route");
-  } catch {
-    return fail(res, 400, "invalid_command", "Request body is not valid JSON");
-  }
+// Browser console runs on another origin, so CORS is open. The mock is for development only.
+app.use((req, res, next) => {
+  res.set({
+    "access-control-allow-origin": "*",
+    "access-control-allow-headers": "authorization, content-type",
+    "access-control-allow-methods": "GET, POST, OPTIONS",
+  });
+  if (req.method === "OPTIONS") return void res.sendStatus(204);
+  next();
 });
+
+app.use("/api/v1", (req, res, next) => {
+  if (req.headers.authorization === `Bearer ${TOKEN}`) return next();
+  sendError(res, 401, "unauthorized", "Missing or invalid bearer token");
+});
+
+function sendError(res: Response, status: number, code: ApiError["code"], message: string): void {
+  res.status(status).json({ code, message } satisfies ApiError);
+}
+
+app.get("/api/v1/protocols", (_req, res) => void res.json(protocols));
+app.get("/api/v1/devices", (_req, res) => void res.json([...devices.values()].map((entry) => entry.device)));
+
+const DEVICE_PATH = "/api/v1/devices/:deviceId";
+
+app.use(DEVICE_PATH, (req, res, next) => {
+  const entry = devices.get(req.params.deviceId);
+  if (!entry) return sendError(res, 404, "not_found", `Unknown device "${req.params.deviceId}"`);
+  res.locals.entry = entry;
+  next();
+});
+app.get(DEVICE_PATH, (_req, res) => void res.json(res.locals.entry.device));
+app.get(`${DEVICE_PATH}/capabilities`, (_req, res) => void res.json(res.locals.entry.capabilities));
+app.get(`${DEVICE_PATH}/commands`, (req, res) => void res.json(commands.get(req.params.deviceId) ?? []));
+app.get(`${DEVICE_PATH}/commands/:commandId`, (req, res) => {
+  const found = (commands.get(req.params.deviceId) ?? []).find((record) => record.id === req.params.commandId);
+  if (!found) return sendError(res, 404, "not_found", `Unknown command "${req.params.commandId}"`);
+  res.json(found);
+});
+app.post(`${DEVICE_PATH}/commands`, (req, res) => {
+  const { record, error } = submitCommand(req.params.deviceId, req.body as CommandRequest);
+  if (error) return sendError(res, error.code === "device_offline" ? 409 : 400, error.code, error.message);
+  res.status(202).json(record);
+});
+
+// Malformed JSON bodies are rejected by express.json(), answer with the contract error shape.
+app.use((error: Error, _req: Request, res: Response, _next: NextFunction) => {
+  sendError(res, 400, "invalid_command", `Request body is not valid JSON: ${error.message}`);
+});
+
+const server = createServer(app);
 
 const wss = new WebSocketServer({ server, path: "/ws/v1" });
 
