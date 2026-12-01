@@ -76,6 +76,10 @@ function submitCommand(
     createdAt: now,
     updatedAt: now,
   };
+  // Direct (live) actions are applied but not recorded or broadcast: they are sent many times per second.
+  const isDirect = entry.capabilities.actions.find((a) => a.name === request.action)?.mode === "direct";
+  if (isDirect) return { record: { ...record, status: "succeeded" } };
+
   commands.set(deviceId, [record, ...(commands.get(deviceId) ?? [])].slice(0, 50));
   // Snapshot before the runner mutates the record, so the caller sees "accepted".
   const accepted = { ...record };
@@ -91,14 +95,6 @@ function updateRecord(record: CommandRecord, status: CommandRecord["status"], re
 }
 
 function runCommand(record: CommandRecord, requestId?: string): void {
-  const action = devices.get(record.deviceId)?.capabilities.actions.find((a) => a.name === record.action);
-  const entry = devices.get(record.deviceId);
-  if (!action || !entry) return;
-
-  if (action.mode === "direct") {
-    updateRecord(record, "succeeded", requestId);
-    return;
-  }
   updateRecord(record, "running", requestId);
   setTimeout(() => updateRecord(record, "succeeded", requestId), ORDER_DURATION_MS);
 }

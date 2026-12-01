@@ -32,7 +32,8 @@ export interface ParamSpec {
 /**
  * "order" actions are queued, acknowledged and tracked until they finish
  * (speak, set a mood). "direct" actions are live control (drive, turn head)
- * meant to be sent repeatedly over the WebSocket.
+ * meant to be sent repeatedly over the WebSocket. They are validated and applied
+ * but never recorded: no command.update is emitted and they are absent from the command list.
  */
 export type ActionMode = "order" | "direct";
 

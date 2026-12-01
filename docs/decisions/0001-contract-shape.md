@@ -5,7 +5,7 @@ The console must control devices that speak different protocols (Buddy orders, r
 
 ## Decision
 - Devices advertise their actions and parameter specs on `GET /devices/{id}/capabilities`. The console builds its control forms from that, so a new protocol needs no console change.
-- Actions have a mode. `order` actions are tracked until they finish (speak, set a mood). `direct` actions are live control sent repeatedly over the WebSocket.
+- Actions have a mode. `order` actions are tracked until they finish (speak, set a mood). `direct` actions are live control sent repeatedly over the WebSocket, validated but not recorded, so a 10 Hz drive stream does not flood the history.
 - Commands can be sent over REST or the WebSocket and go through the same validation (`validateCommand`) and the same `CommandRecord` lifecycle.
 - The WebSocket token is sent in a first `auth` message, not in the URL, so it does not end up in proxy or access logs.
 
