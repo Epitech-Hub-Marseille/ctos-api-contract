@@ -18,10 +18,12 @@ paths:
           content:
             application/json:
               schema: { type: array, items: { $ref: "#/components/schemas/AuthProvider" } }
-  /auth/ldap/login:
+  /auth/{provider}/login:
     post:
-      summary: Sign in with an LDAP or Active Directory account
+      summary: Sign in with a username and password (local account or LDAP / Active Directory)
       security: []
+      parameters:
+        - { name: provider, in: path, required: true, schema: { enum: [local, ldap] } }
       requestBody:
         required: true
         content:
@@ -277,13 +279,13 @@ components:
       type: object
       required: [code, message]
       properties:
-        code: { enum: [unauthorized, forbidden, not_found, invalid_command, device_offline, invalid_credentials, rate_limited, auth_unavailable] }
+        code: { enum: [unauthorized, forbidden, not_found, invalid_command, device_offline, invalid_credentials, rate_limited, auth_unavailable, internal_error] }
         message: { type: string }
     AuthProvider:
       type: object
       required: [id, name]
       properties:
-        id: { enum: [ldap, entra] }
+        id: { enum: [local, ldap, entra] }
         name: { type: string }
     SessionUser:
       type: object
@@ -292,7 +294,7 @@ components:
         username: { type: string }
         displayName: { type: string }
         role: { enum: [viewer, operator, admin] }
-        provider: { enum: [ldap, entra] }
+        provider: { enum: [local, ldap, entra] }
     LoginResponse:
       type: object
       required: [token, expiresAt, user]

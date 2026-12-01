@@ -5,7 +5,7 @@ Devices (Buddy robots, rovers) must be authenticated and their traffic encrypted
 
 ## Decision
 Same scheme as the SmartCampus device link, with the `ctos/v1/` labels:
-- The device dials out to `/ws/device`.
+- The device dials out to `/api/ws/device`.
 - Mutual ECDSA P-256 signatures over a transcript that covers both nonces and both ephemeral ECDH keys.
 - The device pins the server public key, provisioned out of band. The server only accepts keys registered at enrollment.
 - Session keys come from HKDF-SHA256 over the ECDH secret, one key per direction.

@@ -93,7 +93,8 @@ export interface ApiError {
     | "device_offline"
     | "invalid_credentials"
     | "rate_limited"
-    | "auth_unavailable";
+    | "auth_unavailable"
+    | "internal_error";
   message: string;
 }
 
@@ -114,7 +115,7 @@ export type ServerMessage =
 /** viewer reads, operator also sends commands, admin also manages enrollment and sees server settings. */
 export type Role = "viewer" | "operator" | "admin";
 
-export type AuthProviderId = "ldap" | "entra";
+export type AuthProviderId = "local" | "ldap" | "entra";
 
 export interface AuthProvider {
   id: AuthProviderId;

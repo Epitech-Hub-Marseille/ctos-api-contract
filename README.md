@@ -1,17 +1,15 @@
 # ctos-api-contract
 
-Contract between the ctOS console and controllable devices.
+Contract between the ctOS console, the ctOS server and the devices.
 
-- `openapi.yaml`: REST API (`/api/v1`).
-- `asyncapi.yaml`: WebSocket (`/ws/v1`).
+- `openapi.yaml`: REST API (`/api/v1`), including sign-in and enrollment.
+- `asyncapi.yaml`: console WebSocket (`/api/ws/v1`).
 - `src/`: TypeScript types and `validateCommand`, published as `@ctos/contract`.
-- `mock/`: Express reference server with simulated devices (two Buddy robots, two rovers).
-
-## Use
+- `src/link/`: the encrypted device link (`@ctos/contract/link`): handshake, channel, message schemas and `DeviceLinkClient`, the SDK a device program uses. It uses Node crypto, so it is not for browsers.
+- `docs/decisions/`: why things are the way they are.
 
     npm install
-    npm run build    # builds dist/ for consumers
-    npm run mock     # serves on :8080, token "dev-token" (env PORT, CTOS_TOKEN)
+    npm run build
     npm test
 
-Decisions are recorded in `docs/decisions/`.
+The server that implements this contract is [ctos-server](../ctos-server).

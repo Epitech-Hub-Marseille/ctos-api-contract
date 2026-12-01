@@ -9,7 +9,7 @@ servers:
   local:
     host: localhost:8080
     protocol: ws
-    pathname: /ws/v1
+    pathname: /api/ws/v1
 channels:
   device:
     address: /
@@ -57,5 +57,5 @@ components:
         requestId: { type: string }
         deviceId: { type: string }
         command: { type: object, required: [action, params] }
-# Devices do not use this channel. They dial /ws/device, run the signed key exchange and
-# exchange AES-256-GCM frames. See docs/device-link.md and src/link/messages.ts.
+# Devices do not use this channel. They dial /api/ws/device, run the signed key exchange and
+# exchange AES-256-GCM frames. See docs/decisions/0002-device-link.md and src/link/messages.ts.
