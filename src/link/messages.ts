@@ -33,6 +33,19 @@ export type Hello = z.infer<typeof hello>;
 export type Challenge = z.infer<typeof challenge>;
 export type Auth = z.infer<typeof auth>;
 
+export const videoSpec = z.object({
+  codec: z.literal("jpeg"),
+  width: z.number().int().positive().max(4096),
+  height: z.number().int().positive().max(4096),
+  maxFps: z.number().int().min(1).max(30),
+});
+
+/**
+ * Largest base64 frame in characters. It keeps the whole encrypted frame under MAX_FRAME_BYTES,
+ * which is about 36 KB of JPEG: enough for 320x240 at medium quality.
+ */
+export const MAX_VIDEO_FRAME_CHARS = 48_000;
+
 const paramValue = z.union([z.number(), z.string(), z.boolean()]);
 const paramSpec = z.object({
   name: z.string().max(64),
@@ -64,6 +77,9 @@ const envelope = <T extends string, P extends z.ZodTypeAny>(type: T, payload: P)
 
 export const serverMessage = z.discriminatedUnion("type", [
   envelope("session.ready", z.object({ serverTime: z.number().int() })),
+  /** Someone is watching: start sending video.frame at most fps times a second. */
+  envelope("video.start", z.object({ fps: z.number().int().min(1).max(30) })),
+  envelope("video.stop", z.object({})),
   envelope(
     "command",
     z.object({
@@ -80,7 +96,12 @@ export const serverMessage = z.discriminatedUnion("type", [
 export const deviceMessage = z.discriminatedUnion("type", [
   envelope(
     "capabilities.report",
-    z.object({ protocol: z.string().max(64), model: z.string().max(64), actions: z.array(actionSpec).max(100) }),
+    z.object({
+      protocol: z.string().max(64),
+      model: z.string().max(64),
+      actions: z.array(actionSpec).max(100),
+      video: videoSpec.optional(),
+    }),
   ),
   envelope(
     "telemetry",
@@ -89,6 +110,7 @@ export const deviceMessage = z.discriminatedUnion("type", [
       metrics: z.record(z.string(), z.union([z.number(), z.string()])),
     }),
   ),
+  envelope("video.frame", z.object({ data: z.string().regex(/^[A-Za-z0-9+/]+={0,2}$/).max(MAX_VIDEO_FRAME_CHARS) })),
   envelope(
     "command.result",
     z.object({

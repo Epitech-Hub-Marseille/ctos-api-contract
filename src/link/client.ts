@@ -3,9 +3,10 @@ import WebSocket from "ws";
 import type { SecureChannel } from "./channel.js";
 import { BACKOFF_MAX_MS, BACKOFF_MIN_MS, CloseCode, LINK_VERSION } from "./constants.js";
 import { DeviceHandshake } from "./handshake.js";
-import { parseChallenge, parseServerMessage, type DeviceMessage, type ServerMessage } from "./messages.js";
+import { MAX_VIDEO_FRAME_CHARS, parseChallenge, parseServerMessage, type DeviceMessage, type ServerMessage } from "./messages.js";
 
 type ActionList = Extract<DeviceMessage, { type: "capabilities.report" }>["payload"]["actions"];
+type VideoReport = NonNullable<Extract<DeviceMessage, { type: "capabilities.report" }>["payload"]["video"]>;
 type CommandPayload = Extract<ServerMessage, { type: "command" }>["payload"];
 
 export interface CommandOutcome {
@@ -21,12 +22,14 @@ export interface DeviceLinkOptions {
   /** Pinned server public key. Provision it out of band, never fetch it from the server itself. */
   serverPublicKey: string;
   /** What the device can do. Sent once per connection so the console can build its controls. */
-  report: { protocol: string; model: string; actions: ActionList };
+  report: { protocol: string; model: string; actions: ActionList; video?: VideoReport };
   /**
    * Runs one command. For orders the return value becomes the final command.result.
    * For direct commands the return value is ignored.
    */
   onCommand: (command: CommandPayload) => Promise<CommandOutcome | void> | CommandOutcome | void;
+  /** Called when the server asks for video to start (with the frame rate) or stop. */
+  onVideo?: (request: { streaming: boolean; fps: number }) => void;
   onStateChange?: (state: "connecting" | "ready" | "closed", detail?: string) => void;
 }
 
@@ -58,6 +61,13 @@ export class DeviceLinkClient {
   /** Returns false when the link is not ready. Telemetry is not queued, a newer sample replaces it. */
   sendTelemetry(batteryPercent: number, metrics: Record<string, number | string>): boolean {
     return this.send("telemetry", { batteryPercent, metrics });
+  }
+
+  /** Sends one JPEG frame. Returns false when the link is not ready or the frame is too big, never queues. */
+  sendVideoFrame(jpeg: Buffer): boolean {
+    const data = jpeg.toString("base64");
+    if (data.length > MAX_VIDEO_FRAME_CHARS) return false;
+    return this.send("video.frame", { data });
   }
 
   private send<T extends DeviceMessage["type"]>(
@@ -117,6 +127,14 @@ export class DeviceLinkClient {
       this.retryDelayMs = BACKOFF_MIN_MS;
       this.options.onStateChange?.("ready");
       this.send("capabilities.report", this.options.report);
+      return;
+    }
+    if (message.type === "video.start") {
+      this.options.onVideo?.({ streaming: true, fps: message.payload.fps });
+      return;
+    }
+    if (message.type === "video.stop") {
+      this.options.onVideo?.({ streaming: false, fps: 0 });
       return;
     }
     void this.runCommand(message.payload);

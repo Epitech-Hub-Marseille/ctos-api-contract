@@ -357,6 +357,15 @@ components:
         deviceId: { type: string }
         protocol: { type: string }
         actions: { type: array, items: { $ref: "#/components/schemas/ActionSpec" } }
+        video:
+          type: object
+          description: Present when the device has a camera. Frames arrive as video.frame on the console WebSocket.
+          required: [codec, width, height, maxFps]
+          properties:
+            codec: { const: jpeg }
+            width: { type: integer }
+            height: { type: integer }
+            maxFps: { type: integer }
     CommandRequest:
       type: object
       required: [action, params]

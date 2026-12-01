@@ -82,3 +82,23 @@ describe("fingerprint", () => {
     expect(fingerprint(publicKey)).toMatch(/^[0-9a-f]{64}$/);
   });
 });
+
+import { parseDeviceMessage, parseServerMessage, MAX_VIDEO_FRAME_CHARS } from "./index.js";
+
+const envelope = (type: string, payload: unknown) => JSON.stringify({ v: 1, id: "x", type, ts: 1, seq: 1, payload });
+
+describe("video messages", () => {
+  it("accepts_a_frame_and_a_start_request", () => {
+    expect(parseDeviceMessage(envelope("video.frame", { data: "/9j/4AAQ" })).ok).toBe(true);
+    expect(parseServerMessage(envelope("video.start", { fps: 10 })).ok).toBe(true);
+  });
+  it("rejects_a_frame_that_is_not_base64", () => {
+    expect(parseDeviceMessage(envelope("video.frame", { data: "<svg onload=alert(1)>" })).ok).toBe(false);
+  });
+  it("rejects_a_frame_over_the_size_limit", () => {
+    expect(parseDeviceMessage(envelope("video.frame", { data: "A".repeat(MAX_VIDEO_FRAME_CHARS + 4) })).ok).toBe(false);
+  });
+  it("rejects_a_frame_rate_outside_1_to_30", () => {
+    expect(parseServerMessage(envelope("video.start", { fps: 120 })).ok).toBe(false);
+  });
+});

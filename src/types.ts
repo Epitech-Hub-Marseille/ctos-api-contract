@@ -45,10 +45,20 @@ export interface ActionSpec {
   params: ParamSpec[];
 }
 
+/** Camera a device can stream. Frames are JPEG images sent over the encrypted link. */
+export interface VideoSpec {
+  codec: "jpeg";
+  width: number;
+  height: number;
+  maxFps: number;
+}
+
 export interface Capabilities {
   deviceId: string;
   protocol: ProtocolId;
   actions: ActionSpec[];
+  /** Present when the device has a camera. */
+  video?: VideoSpec;
 }
 
 export interface ProtocolInfo {
@@ -102,7 +112,10 @@ export interface ApiError {
 export type ClientMessage =
   | { type: "auth"; token: string }
   | { type: "subscribe"; deviceIds: string[] }
-  | { type: "command"; requestId: string; deviceId: string; command: CommandRequest };
+  | { type: "command"; requestId: string; deviceId: string; command: CommandRequest }
+  /** Start receiving video.frame for a device. The device only streams while someone watches. */
+  | { type: "video.watch"; deviceId: string }
+  | { type: "video.unwatch"; deviceId: string };
 
 /** Messages sent by the server to the console. */
 export type ServerMessage =
@@ -110,7 +123,9 @@ export type ServerMessage =
   | { type: "error"; error: ApiError; requestId?: string }
   | { type: "device.status"; device: Device }
   | { type: "telemetry"; sample: TelemetrySample }
-  | { type: "command.update"; requestId?: string; command: CommandRecord };
+  | { type: "command.update"; requestId?: string; command: CommandRecord }
+  /** One JPEG frame, base64. Frames are dropped, never queued, when the console is slow. */
+  | { type: "video.frame"; deviceId: string; at: string; data: string };
 
 /** viewer reads, operator also sends commands, admin also manages enrollment and sees server settings. */
 export type Role = "viewer" | "operator" | "admin";
