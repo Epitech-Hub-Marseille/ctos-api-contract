@@ -1,0 +1,173 @@
+openapi: 3.1.0
+info:
+  title: ctOS device API
+  version: 0.1.0
+  description: REST side of the contract between the ctOS console and controllable devices. Live updates use the WebSocket described in asyncapi.yaml.
+servers:
+  - url: http://localhost:8080/api/v1
+security:
+  - bearer: []
+paths:
+  /protocols:
+    get:
+      summary: List supported protocols
+      responses:
+        "200":
+          description: Protocols
+          content:
+            application/json:
+              schema: { type: array, items: { $ref: "#/components/schemas/ProtocolInfo" } }
+  /devices:
+    get:
+      summary: List devices
+      responses:
+        "200":
+          description: Devices
+          content:
+            application/json:
+              schema: { type: array, items: { $ref: "#/components/schemas/Device" } }
+  /devices/{deviceId}:
+    get:
+      summary: Get one device
+      parameters: [{ $ref: "#/components/parameters/deviceId" }]
+      responses:
+        "200":
+          description: Device
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/Device" }
+        "404": { $ref: "#/components/responses/Error" }
+  /devices/{deviceId}/capabilities:
+    get:
+      summary: Actions the device accepts, with parameter specs
+      parameters: [{ $ref: "#/components/parameters/deviceId" }]
+      responses:
+        "200":
+          description: Capabilities
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/Capabilities" }
+        "404": { $ref: "#/components/responses/Error" }
+  /devices/{deviceId}/commands:
+    get:
+      summary: Last 50 commands sent to the device, newest first
+      parameters: [{ $ref: "#/components/parameters/deviceId" }]
+      responses:
+        "200":
+          description: Commands
+          content:
+            application/json:
+              schema: { type: array, items: { $ref: "#/components/schemas/CommandRecord" } }
+    post:
+      summary: Send a command
+      parameters: [{ $ref: "#/components/parameters/deviceId" }]
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: "#/components/schemas/CommandRequest" }
+      responses:
+        "202":
+          description: Command accepted, follow its progress on the WebSocket or by polling
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/CommandRecord" }
+        "400": { $ref: "#/components/responses/Error" }
+        "404": { $ref: "#/components/responses/Error" }
+        "409": { $ref: "#/components/responses/Error" }
+  /devices/{deviceId}/commands/{commandId}:
+    get:
+      summary: Get one command
+      parameters:
+        - { $ref: "#/components/parameters/deviceId" }
+        - { name: commandId, in: path, required: true, schema: { type: string } }
+      responses:
+        "200":
+          description: Command
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/CommandRecord" }
+        "404": { $ref: "#/components/responses/Error" }
+components:
+  securitySchemes:
+    bearer: { type: http, scheme: bearer }
+  parameters:
+    deviceId: { name: deviceId, in: path, required: true, schema: { type: string } }
+  responses:
+    Error:
+      description: Error
+      content:
+        application/json:
+          schema: { $ref: "#/components/schemas/ApiError" }
+  schemas:
+    ApiError:
+      type: object
+      required: [code, message]
+      properties:
+        code: { enum: [unauthorized, not_found, invalid_command, device_offline] }
+        message: { type: string }
+    ProtocolInfo:
+      type: object
+      required: [id, name, description]
+      properties:
+        id: { type: string, examples: [buddy.v1] }
+        name: { type: string }
+        description: { type: string }
+    Device:
+      type: object
+      required: [id, name, model, protocol, status, batteryPercent, lastSeen]
+      properties:
+        id: { type: string }
+        name: { type: string }
+        model: { type: string }
+        protocol: { type: string }
+        status: { enum: [online, degraded, offline] }
+        batteryPercent: { type: number, minimum: 0, maximum: 100 }
+        lastSeen: { type: string, format: date-time }
+    ParamSpec:
+      type: object
+      required: [name, type, required, description]
+      properties:
+        name: { type: string }
+        type: { enum: [number, string, boolean, enum] }
+        required: { type: boolean }
+        description: { type: string }
+        min: { type: number }
+        max: { type: number }
+        options: { type: array, items: { type: string } }
+    ActionSpec:
+      type: object
+      required: [name, label, description, mode, params]
+      properties:
+        name: { type: string }
+        label: { type: string }
+        description: { type: string }
+        mode: { enum: [order, direct] }
+        params: { type: array, items: { $ref: "#/components/schemas/ParamSpec" } }
+    Capabilities:
+      type: object
+      required: [deviceId, protocol, actions]
+      properties:
+        deviceId: { type: string }
+        protocol: { type: string }
+        actions: { type: array, items: { $ref: "#/components/schemas/ActionSpec" } }
+    CommandRequest:
+      type: object
+      required: [action, params]
+      properties:
+        action: { type: string }
+        params:
+          type: object
+          additionalProperties: { type: [number, string, boolean] }
+    CommandRecord:
+      type: object
+      required: [id, deviceId, action, params, status, createdAt, updatedAt]
+      properties:
+        id: { type: string }
+        deviceId: { type: string }
+        action: { type: string }
+        params: { type: object }
+        status: { enum: [accepted, running, succeeded, failed, rejected] }
+        message: { type: string }
+        createdAt: { type: string, format: date-time }
+        updatedAt: { type: string, format: date-time }

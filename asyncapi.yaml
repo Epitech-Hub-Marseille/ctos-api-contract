@@ -1,0 +1,59 @@
+asyncapi: 3.0.0
+info:
+  title: ctOS device WebSocket
+  version: 0.1.0
+  description: |
+    Live channel for telemetry, status changes, command progress and direct control.
+    The first message from the client must be an auth message. Payload types are defined in src/types.ts.
+servers:
+  local:
+    host: localhost:8080
+    protocol: ws
+    pathname: /ws/v1
+channels:
+  device:
+    address: /
+    messages:
+      auth: { payload: { $ref: "#/components/schemas/Auth" } }
+      subscribe: { payload: { $ref: "#/components/schemas/Subscribe" } }
+      command: { payload: { $ref: "#/components/schemas/Command" } }
+      authOk: { payload: { type: object, properties: { type: { const: auth.ok } } } }
+      error: { payload: { type: object, properties: { type: { const: error } } } }
+      deviceStatus: { payload: { type: object, properties: { type: { const: device.status } } } }
+      telemetry: { payload: { type: object, properties: { type: { const: telemetry } } } }
+      commandUpdate: { payload: { type: object, properties: { type: { const: command.update } } } }
+operations:
+  sendClientMessages:
+    action: send
+    channel: { $ref: "#/channels/device" }
+    messages:
+      - { $ref: "#/channels/device/messages/auth" }
+      - { $ref: "#/channels/device/messages/subscribe" }
+      - { $ref: "#/channels/device/messages/command" }
+  receiveServerMessages:
+    action: receive
+    channel: { $ref: "#/channels/device" }
+    messages:
+      - { $ref: "#/channels/device/messages/authOk" }
+      - { $ref: "#/channels/device/messages/error" }
+      - { $ref: "#/channels/device/messages/deviceStatus" }
+      - { $ref: "#/channels/device/messages/telemetry" }
+      - { $ref: "#/channels/device/messages/commandUpdate" }
+components:
+  schemas:
+    Auth:
+      type: object
+      required: [type, token]
+      properties: { type: { const: auth }, token: { type: string } }
+    Subscribe:
+      type: object
+      required: [type, deviceIds]
+      properties: { type: { const: subscribe }, deviceIds: { type: array, items: { type: string } } }
+    Command:
+      type: object
+      required: [type, requestId, deviceId, command]
+      properties:
+        type: { const: command }
+        requestId: { type: string }
+        deviceId: { type: string }
+        command: { type: object, required: [action, params] }

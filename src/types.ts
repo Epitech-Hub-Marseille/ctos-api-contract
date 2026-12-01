@@ -1,0 +1,103 @@
+/** Identifier of the protocol a device speaks, for example "buddy.v1" or "direct". */
+export type ProtocolId = string;
+
+export type DeviceStatus = "online" | "degraded" | "offline";
+
+export interface Device {
+  id: string;
+  name: string;
+  model: string;
+  protocol: ProtocolId;
+  status: DeviceStatus;
+  batteryPercent: number;
+  /** ISO 8601 timestamp of the last message received from the device. */
+  lastSeen: string;
+}
+
+export type ParamValue = number | string | boolean;
+
+export type ParamType = "number" | "string" | "boolean" | "enum";
+
+export interface ParamSpec {
+  name: string;
+  type: ParamType;
+  required: boolean;
+  description: string;
+  min?: number;
+  max?: number;
+  /** Allowed values when type is "enum". */
+  options?: string[];
+}
+
+/**
+ * "order" actions are queued, acknowledged and tracked until they finish
+ * (speak, set a mood). "direct" actions are live control (drive, turn head)
+ * meant to be sent repeatedly over the WebSocket.
+ */
+export type ActionMode = "order" | "direct";
+
+export interface ActionSpec {
+  name: string;
+  label: string;
+  description: string;
+  mode: ActionMode;
+  params: ParamSpec[];
+}
+
+export interface Capabilities {
+  deviceId: string;
+  protocol: ProtocolId;
+  actions: ActionSpec[];
+}
+
+export interface ProtocolInfo {
+  id: ProtocolId;
+  name: string;
+  description: string;
+}
+
+export interface CommandRequest {
+  action: string;
+  params: Record<string, ParamValue>;
+}
+
+export type CommandStatus = "accepted" | "running" | "succeeded" | "failed" | "rejected";
+
+export interface CommandRecord {
+  id: string;
+  deviceId: string;
+  action: string;
+  params: Record<string, ParamValue>;
+  status: CommandStatus;
+  /** Human readable detail, set on failure or rejection. */
+  message?: string;
+  createdAt: string;
+  updatedAt: string;
+}
+
+export interface TelemetrySample {
+  deviceId: string;
+  at: string;
+  batteryPercent: number;
+  /** Free form readings, for example { "mood": "happy", "headYawDeg": 12 }. */
+  metrics: Record<string, number | string>;
+}
+
+export interface ApiError {
+  code: "unauthorized" | "not_found" | "invalid_command" | "device_offline";
+  message: string;
+}
+
+/** Messages sent by the console to the server. */
+export type ClientMessage =
+  | { type: "auth"; token: string }
+  | { type: "subscribe"; deviceIds: string[] }
+  | { type: "command"; requestId: string; deviceId: string; command: CommandRequest };
+
+/** Messages sent by the server to the console. */
+export type ServerMessage =
+  | { type: "auth.ok" }
+  | { type: "error"; error: ApiError; requestId?: string }
+  | { type: "device.status"; device: Device }
+  | { type: "telemetry"; sample: TelemetrySample }
+  | { type: "command.update"; requestId?: string; command: CommandRecord };
