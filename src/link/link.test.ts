@@ -1,0 +1,84 @@
+import { describe, expect, it } from "vitest";
+import { ChannelError, DeviceHandshake, HandshakeError, ServerHandshake, generateIdentity, fingerprint } from "./index.js";
+
+function setup() {
+  const server = generateIdentity();
+  const device = generateIdentity();
+  const deviceSide = new DeviceHandshake({ deviceId: "dev-001", devicePrivateKey: device.privateKey, serverPublicKey: server.publicKey });
+  const serverSide = new ServerHandshake(server.privateKey);
+  return { server, device, deviceSide, serverSide };
+}
+
+describe("handshake", () => {
+  it("opens_a_channel_both_sides_can_use", () => {
+    const { device, deviceSide, serverSide } = setup();
+    const challenge = serverSide.onHello(deviceSide.hello());
+    const { auth, channel: deviceChannel } = deviceSide.onChallenge(challenge);
+    const serverChannel = serverSide.onAuth(auth, device.publicKey);
+
+    expect(serverChannel.decrypt(deviceChannel.encrypt("ping")).toString()).toBe("ping");
+    expect(deviceChannel.decrypt(serverChannel.encrypt("pong")).toString()).toBe("pong");
+  });
+
+  it("device_rejects_a_server_with_another_key", () => {
+    const { device, serverSide } = setup();
+    const pinnedToOther = new DeviceHandshake({ deviceId: "dev-001", devicePrivateKey: device.privateKey, serverPublicKey: generateIdentity().publicKey });
+    const challenge = serverSide.onHello(pinnedToOther.hello());
+    expect(() => pinnedToOther.onChallenge(challenge)).toThrow(HandshakeError);
+  });
+
+  it("server_rejects_a_device_with_an_unregistered_key", () => {
+    const { deviceSide, serverSide } = setup();
+    const { auth } = deviceSide.onChallenge(serverSide.onHello(deviceSide.hello()));
+    expect(() => serverSide.onAuth(auth, generateIdentity().publicKey)).toThrow(HandshakeError);
+  });
+
+  it("server_rejects_an_unknown_device_the_same_way", () => {
+    const { deviceSide, serverSide } = setup();
+    const { auth } = deviceSide.onChallenge(serverSide.onHello(deviceSide.hello()));
+    expect(() => serverSide.onAuth(auth, null)).toThrow(HandshakeError);
+  });
+
+  it("rejects_an_ephemeral_key_that_is_not_on_the_curve", () => {
+    const { deviceSide, serverSide } = setup();
+    const hello = deviceSide.hello();
+    const badPoint = Buffer.alloc(65, 1);
+    badPoint[0] = 4;
+    expect(() => serverSide.onHello({ ...hello, ephA: badPoint.toString("base64") })).toThrow(HandshakeError);
+  });
+});
+
+describe("secure channel", () => {
+  function openChannels() {
+    const { device, deviceSide, serverSide } = setup();
+    const { auth, channel: deviceChannel } = deviceSide.onChallenge(serverSide.onHello(deviceSide.hello()));
+    return { deviceChannel, serverChannel: serverSide.onAuth(auth, device.publicKey) };
+  }
+
+  it("rejects_a_replayed_frame", () => {
+    const { deviceChannel, serverChannel } = openChannels();
+    const frame = deviceChannel.encrypt("once");
+    serverChannel.decrypt(frame);
+    expect(() => serverChannel.decrypt(frame)).toThrow(ChannelError);
+  });
+
+  it("rejects_a_tampered_frame", () => {
+    const { deviceChannel, serverChannel } = openChannels();
+    const frame = deviceChannel.encrypt("data");
+    frame[10] ^= 0xff;
+    expect(() => serverChannel.decrypt(frame)).toThrow(ChannelError);
+  });
+
+  it("rejects_a_frame_reflected_back_to_its_sender", () => {
+    const { deviceChannel } = openChannels();
+    expect(() => deviceChannel.decrypt(deviceChannel.encrypt("echo"))).toThrow(ChannelError);
+  });
+});
+
+describe("fingerprint", () => {
+  it("is_stable_for_a_key", () => {
+    const { publicKey } = generateIdentity();
+    expect(fingerprint(publicKey)).toBe(fingerprint(publicKey));
+    expect(fingerprint(publicKey)).toMatch(/^[0-9a-f]{64}$/);
+  });
+});

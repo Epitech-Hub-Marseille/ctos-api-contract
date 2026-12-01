@@ -4,7 +4,7 @@ info:
   version: 0.1.0
   description: |
     Live channel for telemetry, status changes, command progress and direct control.
-    The first message from the client must be an auth message. Payload types are defined in src/types.ts.
+    The first message from the client must be an auth message carrying the session token from /auth. Sending a command needs the operator or admin role. Payload types are defined in src/types.ts.
 servers:
   local:
     host: localhost:8080
@@ -57,3 +57,5 @@ components:
         requestId: { type: string }
         deviceId: { type: string }
         command: { type: object, required: [action, params] }
+# Devices do not use this channel. They dial /ws/device, run the signed key exchange and
+# exchange AES-256-GCM frames. See docs/device-link.md and src/link/messages.ts.

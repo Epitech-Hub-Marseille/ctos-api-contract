@@ -85,7 +85,15 @@ export interface TelemetrySample {
 }
 
 export interface ApiError {
-  code: "unauthorized" | "not_found" | "invalid_command" | "device_offline";
+  code:
+    | "unauthorized"
+    | "forbidden"
+    | "not_found"
+    | "invalid_command"
+    | "device_offline"
+    | "invalid_credentials"
+    | "rate_limited"
+    | "auth_unavailable";
   message: string;
 }
 
@@ -102,3 +110,41 @@ export type ServerMessage =
   | { type: "device.status"; device: Device }
   | { type: "telemetry"; sample: TelemetrySample }
   | { type: "command.update"; requestId?: string; command: CommandRecord };
+
+/** viewer reads, operator also sends commands, admin also manages enrollment and sees server settings. */
+export type Role = "viewer" | "operator" | "admin";
+
+export type AuthProviderId = "ldap" | "entra";
+
+export interface AuthProvider {
+  id: AuthProviderId;
+  /** Label for the login screen, for example "Corporate directory". */
+  name: string;
+}
+
+export interface SessionUser {
+  username: string;
+  displayName: string;
+  role: Role;
+  provider: AuthProviderId;
+}
+
+export interface LoginResponse {
+  /** Bearer token for REST and for the WebSocket auth message. */
+  token: string;
+  expiresAt: string;
+  user: SessionUser;
+}
+
+export type EnrollmentStatus = "pending" | "active" | "denied" | "revoked" | "expired" | "unknown";
+
+/** What an admin sees when a device asks to join. Compare the fingerprint with the one the device shows. */
+export interface EnrollmentRequest {
+  deviceId: string;
+  name: string;
+  model: string;
+  /** SHA-256 of the device public key, lowercase hex. */
+  fingerprint: string;
+  status: EnrollmentStatus;
+  requestedAt: string;
+}

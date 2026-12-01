@@ -1,0 +1,130 @@
+import { z } from "zod";
+import { LINK_VERSION, MAX_FRAME_BYTES } from "./constants.js";
+
+const base64 = (bytes: number) =>
+  z
+    .string()
+    .regex(/^[A-Za-z0-9+/]+={0,2}$/)
+    .refine((value) => Buffer.from(value, "base64").length === bytes, `expected ${bytes} bytes`);
+
+/** DER ECDSA signature. The length varies, so it is only size bounded. */
+const signature = z.string().regex(/^[A-Za-z0-9+/]+={0,2}$/).max(200);
+
+export const DEVICE_ID_PATTERN = /^[A-Za-z0-9_-]{3,64}$/;
+
+/** The three handshake messages travel as plain JSON text frames, they carry no secret. */
+export const hello = z.object({
+  type: z.literal("hello"),
+  v: z.literal(LINK_VERSION),
+  deviceId: z.string().regex(DEVICE_ID_PATTERN),
+  nonceA: base64(32),
+  /** Uncompressed P-256 point (0x04 || X || Y). */
+  ephA: base64(65),
+});
+export const challenge = z.object({
+  type: z.literal("challenge"),
+  nonceS: base64(32),
+  ephS: base64(65),
+  sigS: signature,
+});
+export const auth = z.object({ type: z.literal("auth"), sigA: signature });
+
+export type Hello = z.infer<typeof hello>;
+export type Challenge = z.infer<typeof challenge>;
+export type Auth = z.infer<typeof auth>;
+
+const paramValue = z.union([z.number(), z.string(), z.boolean()]);
+const paramSpec = z.object({
+  name: z.string().max(64),
+  type: z.enum(["number", "string", "boolean", "enum"]),
+  required: z.boolean(),
+  description: z.string().max(200),
+  min: z.number().optional(),
+  max: z.number().optional(),
+  options: z.array(z.string().max(64)).max(50).optional(),
+});
+export const actionSpec = z.object({
+  name: z.string().max(64),
+  label: z.string().max(64),
+  description: z.string().max(200),
+  mode: z.enum(["order", "direct"]),
+  params: z.array(paramSpec).max(20),
+});
+
+/** After the handshake every frame is an encrypted JSON envelope. seq starts at 1 per direction. */
+const envelope = <T extends string, P extends z.ZodTypeAny>(type: T, payload: P) =>
+  z.object({
+    v: z.literal(LINK_VERSION),
+    id: z.string().min(1).max(64),
+    type: z.literal(type),
+    ts: z.number().int(),
+    seq: z.number().int().positive(),
+    payload,
+  });
+
+export const serverMessage = z.discriminatedUnion("type", [
+  envelope("session.ready", z.object({ serverTime: z.number().int() })),
+  envelope(
+    "command",
+    z.object({
+      /** Same value as the CommandRecord id the console sees. */
+      commandId: z.string().max(64),
+      action: z.string().max(64),
+      params: z.record(z.string(), paramValue),
+      /** Direct commands are live control: no command.result is expected. */
+      direct: z.boolean(),
+    }),
+  ),
+]);
+
+export const deviceMessage = z.discriminatedUnion("type", [
+  envelope(
+    "capabilities.report",
+    z.object({ protocol: z.string().max(64), model: z.string().max(64), actions: z.array(actionSpec).max(100) }),
+  ),
+  envelope(
+    "telemetry",
+    z.object({
+      batteryPercent: z.number().min(0).max(100),
+      metrics: z.record(z.string(), z.union([z.number(), z.string()])),
+    }),
+  ),
+  envelope(
+    "command.result",
+    z.object({
+      ref: z.string().max(64),
+      status: z.enum(["running", "succeeded", "failed"]),
+      message: z.string().max(300).optional(),
+    }),
+  ),
+]);
+
+export type ServerMessage = z.infer<typeof serverMessage>;
+export type DeviceMessage = z.infer<typeof deviceMessage>;
+
+export type ParseResult<T> = { ok: true; message: T } | { ok: false; error: string };
+
+function parseWith<S extends z.ZodTypeAny>(schema: S, raw: Buffer | string): ParseResult<z.infer<S>> {
+  const size = typeof raw === "string" ? Buffer.byteLength(raw) : raw.length;
+  if (size > MAX_FRAME_BYTES) return { ok: false, error: "frame too large" };
+  let json: unknown;
+  try {
+    json = JSON.parse(typeof raw === "string" ? raw : raw.toString("utf8"));
+  } catch {
+    return { ok: false, error: "invalid JSON" };
+  }
+  const result = schema.safeParse(json);
+  if (!result.success) {
+    const issue = result.error.issues[0];
+    return { ok: false, error: `${issue?.path.join(".") || "message"}: ${issue?.message}` };
+  }
+  return { ok: true, message: result.data };
+}
+
+/** Validates what the server receives from a device. */
+export const parseDeviceMessage = (raw: Buffer | string) => parseWith(deviceMessage, raw);
+/** Validates what a device receives from the server. */
+export const parseServerMessage = (raw: Buffer | string) => parseWith(serverMessage, raw);
+export const parseHello = (raw: Buffer | string) => parseWith(hello, raw);
+export const parseChallenge = (raw: Buffer | string) => parseWith(challenge, raw);
+export const parseAuth = (raw: Buffer | string) => parseWith(auth, raw);

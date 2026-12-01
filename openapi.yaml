@@ -8,6 +8,179 @@ servers:
 security:
   - bearer: []
 paths:
+  /auth/providers:
+    get:
+      summary: Login methods the server has enabled
+      security: []
+      responses:
+        "200":
+          description: Providers
+          content:
+            application/json:
+              schema: { type: array, items: { $ref: "#/components/schemas/AuthProvider" } }
+  /auth/ldap/login:
+    post:
+      summary: Sign in with an LDAP or Active Directory account
+      security: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [username, password]
+              properties:
+                username: { type: string }
+                password: { type: string }
+      responses:
+        "200":
+          description: Session
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/LoginResponse" }
+        "401": { $ref: "#/components/responses/Error" }
+        "403": { $ref: "#/components/responses/Error" }
+        "429": { $ref: "#/components/responses/Error" }
+        "503": { $ref: "#/components/responses/Error" }
+  /auth/entra/login:
+    get:
+      summary: Start the Microsoft Entra ID sign-in (redirects to Microsoft)
+      security: []
+      responses:
+        "302": { description: Redirect to the Microsoft login page }
+        "503": { $ref: "#/components/responses/Error" }
+  /auth/entra/callback:
+    get:
+      summary: Return URL registered in Entra. Redirects to the console with a one-time ticket.
+      security: []
+      parameters:
+        - { name: code, in: query, schema: { type: string } }
+        - { name: state, in: query, schema: { type: string } }
+      responses:
+        "302": { description: Redirect to /login?ticket=... or /login?error=... }
+  /auth/exchange:
+    post:
+      summary: Trade the one-time ticket from the Entra callback for a session token
+      security: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [ticket]
+              properties: { ticket: { type: string } }
+      responses:
+        "200":
+          description: Session
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/LoginResponse" }
+        "401": { $ref: "#/components/responses/Error" }
+  /auth/me:
+    get:
+      summary: The signed-in user
+      responses:
+        "200":
+          description: User
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/SessionUser" }
+        "401": { $ref: "#/components/responses/Error" }
+  /enroll:
+    post:
+      summary: Device asks to join. Called by the device, no user session, rate limited.
+      security: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [publicKey, model]
+              properties:
+                publicKey: { type: string, description: SPKI DER, base64 }
+                model: { type: string }
+                name: { type: string }
+      responses:
+        "202":
+          description: Request created, or the existing pending one for the same key
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/EnrollmentRequest" }
+        "400": { $ref: "#/components/responses/Error" }
+        "429": { $ref: "#/components/responses/Error" }
+  /enroll/{deviceId}:
+    get:
+      summary: Device polls its enrollment status
+      security: []
+      parameters: [{ $ref: "#/components/parameters/deviceId" }]
+      responses:
+        "200":
+          description: Status
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/EnrollmentRequest" }
+  /admin/enrollments:
+    get:
+      summary: Pending and decided enrollment requests (admin)
+      responses:
+        "200":
+          description: Requests
+          content:
+            application/json:
+              schema: { type: array, items: { $ref: "#/components/schemas/EnrollmentRequest" } }
+        "403": { $ref: "#/components/responses/Error" }
+  /admin/enrollments/{deviceId}/approve:
+    post:
+      summary: Approve a pending request (admin). Optional name override.
+      parameters: [{ $ref: "#/components/parameters/deviceId" }]
+      responses:
+        "200":
+          description: Updated request
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/EnrollmentRequest" }
+        "403": { $ref: "#/components/responses/Error" }
+        "404": { $ref: "#/components/responses/Error" }
+  /admin/enrollments/{deviceId}/deny:
+    post:
+      summary: Deny a pending request (admin)
+      parameters: [{ $ref: "#/components/parameters/deviceId" }]
+      responses:
+        "200":
+          description: Updated request
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/EnrollmentRequest" }
+        "403": { $ref: "#/components/responses/Error" }
+        "404": { $ref: "#/components/responses/Error" }
+  /admin/devices/{deviceId}/revoke:
+    post:
+      summary: Revoke a device and close its connection (admin)
+      parameters: [{ $ref: "#/components/parameters/deviceId" }]
+      responses:
+        "200":
+          description: Updated request
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/EnrollmentRequest" }
+        "403": { $ref: "#/components/responses/Error" }
+        "404": { $ref: "#/components/responses/Error" }
+  /admin/server-key:
+    get:
+      summary: Server public key to provision on devices (admin)
+      responses:
+        "200":
+          description: Key and fingerprint
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  publicKey: { type: string }
+                  fingerprint: { type: string }
+        "403": { $ref: "#/components/responses/Error" }
   /protocols:
     get:
       summary: List supported protocols
@@ -59,7 +232,7 @@ paths:
             application/json:
               schema: { type: array, items: { $ref: "#/components/schemas/CommandRecord" } }
     post:
-      summary: Send a command
+      summary: Send a command (operator or admin)
       parameters: [{ $ref: "#/components/parameters/deviceId" }]
       requestBody:
         required: true
@@ -104,8 +277,39 @@ components:
       type: object
       required: [code, message]
       properties:
-        code: { enum: [unauthorized, not_found, invalid_command, device_offline] }
+        code: { enum: [unauthorized, forbidden, not_found, invalid_command, device_offline, invalid_credentials, rate_limited, auth_unavailable] }
         message: { type: string }
+    AuthProvider:
+      type: object
+      required: [id, name]
+      properties:
+        id: { enum: [ldap, entra] }
+        name: { type: string }
+    SessionUser:
+      type: object
+      required: [username, displayName, role, provider]
+      properties:
+        username: { type: string }
+        displayName: { type: string }
+        role: { enum: [viewer, operator, admin] }
+        provider: { enum: [ldap, entra] }
+    LoginResponse:
+      type: object
+      required: [token, expiresAt, user]
+      properties:
+        token: { type: string }
+        expiresAt: { type: string, format: date-time }
+        user: { $ref: "#/components/schemas/SessionUser" }
+    EnrollmentRequest:
+      type: object
+      required: [deviceId, name, model, fingerprint, status, requestedAt]
+      properties:
+        deviceId: { type: string }
+        name: { type: string }
+        model: { type: string }
+        fingerprint: { type: string }
+        status: { enum: [pending, active, denied, revoked, expired, unknown] }
+        requestedAt: { type: string, format: date-time }
     ProtocolInfo:
       type: object
       required: [id, name, description]
