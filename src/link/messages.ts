@@ -80,6 +80,14 @@ export const serverMessage = z.discriminatedUnion("type", [
   /** Someone is watching: start sending video.frame at most fps times a second. */
   envelope("video.start", z.object({ fps: z.number().int().min(1).max(30) })),
   envelope("video.stop", z.object({})),
+  /**
+   * An operator took control from the console, or control ended. Sent before the first command of a
+   * control session, and again after session.ready while someone is still in control.
+   */
+  envelope(
+    "session.controller",
+    z.object({ active: z.boolean(), userName: z.string().max(64), role: z.enum(["viewer", "operator", "admin"]) }),
+  ),
   envelope(
     "command",
     z.object({

@@ -8,6 +8,7 @@ import { MAX_VIDEO_FRAME_CHARS, parseChallenge, parseServerMessage, type DeviceM
 type ActionList = Extract<DeviceMessage, { type: "capabilities.report" }>["payload"]["actions"];
 type VideoReport = NonNullable<Extract<DeviceMessage, { type: "capabilities.report" }>["payload"]["video"]>;
 type CommandPayload = Extract<ServerMessage, { type: "command" }>["payload"];
+type ControllerPayload = Extract<ServerMessage, { type: "session.controller" }>["payload"];
 
 export interface CommandOutcome {
   status: "succeeded" | "failed";
@@ -30,6 +31,8 @@ export interface DeviceLinkOptions {
   onCommand: (command: CommandPayload) => Promise<CommandOutcome | void> | CommandOutcome | void;
   /** Called when the server asks for video to start (with the frame rate) or stop. */
   onVideo?: (request: { streaming: boolean; fps: number }) => void;
+  /** Called when someone takes control from the console, and when control ends. */
+  onController?: (controller: ControllerPayload) => void;
   onStateChange?: (state: "connecting" | "ready" | "closed", detail?: string) => void;
 }
 
@@ -135,6 +138,10 @@ export class DeviceLinkClient {
     }
     if (message.type === "video.stop") {
       this.options.onVideo?.({ streaming: false, fps: 0 });
+      return;
+    }
+    if (message.type === "session.controller") {
+      this.options.onController?.(message.payload);
       return;
     }
     void this.runCommand(message.payload);
