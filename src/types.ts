@@ -102,6 +102,7 @@ export interface ApiError {
     | "invalid_command"
     | "device_offline"
     | "invalid_credentials"
+    | "password_change_required"
     | "rate_limited"
     | "auth_unavailable"
     | "internal_error";
@@ -153,6 +154,22 @@ export interface LoginResponse {
 }
 
 export type EnrollmentStatus = "pending" | "active" | "denied" | "revoked" | "expired" | "unknown";
+
+export type DirectoryProviderId = Exclude<AuthProviderId, "local">;
+
+export interface GroupGrantRequest {
+  provider: DirectoryProviderId;
+  /** Entra: group object id. LDAP: group name (CN) or full DN. */
+  group: string;
+  role: Role;
+  /** Human readable name, useful when the group is an object id. */
+  label?: string;
+}
+
+/** A directory group allowed to sign in, and the role it gives its members. */
+export interface GroupGrant extends GroupGrantRequest {
+  id: string;
+}
 
 /** What an admin sees when a device asks to join. Compare the fingerprint with the one the device shows. */
 export interface EnrollmentRequest {

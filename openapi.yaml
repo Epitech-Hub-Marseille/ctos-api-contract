@@ -18,6 +18,30 @@ paths:
           content:
             application/json:
               schema: { type: array, items: { $ref: "#/components/schemas/AuthProvider" } }
+  /auth/local/password:
+    post:
+      summary: Replace a local password, including a temporary one, and sign in
+      security: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [username, currentPassword, newPassword]
+              properties:
+                username: { type: string }
+                currentPassword: { type: string }
+                newPassword: { type: string, minLength: 12, maxLength: 256 }
+      responses:
+        "200":
+          description: Session
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/LoginResponse" }
+        "400": { $ref: "#/components/responses/Error" }
+        "401": { $ref: "#/components/responses/Error" }
+        "429": { $ref: "#/components/responses/Error" }
   /auth/{provider}/login:
     post:
       summary: Sign in with a username and password (local account or LDAP / Active Directory)
@@ -169,6 +193,58 @@ paths:
               schema: { $ref: "#/components/schemas/EnrollmentRequest" }
         "403": { $ref: "#/components/responses/Error" }
         "404": { $ref: "#/components/responses/Error" }
+  /admin/groups:
+    get:
+      summary: Directory groups allowed to sign in (admin)
+      responses:
+        "200":
+          description: Authorized groups
+          content:
+            application/json:
+              schema: { type: array, items: { $ref: "#/components/schemas/GroupGrant" } }
+        "403": { $ref: "#/components/responses/Error" }
+    post:
+      summary: Authorize a directory group (admin)
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: "#/components/schemas/GroupGrantRequest" }
+      responses:
+        "201":
+          description: Created
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/GroupGrant" }
+        "400": { $ref: "#/components/responses/Error" }
+        "403": { $ref: "#/components/responses/Error" }
+  /admin/groups/{groupId}:
+    delete:
+      summary: Remove an authorized group (admin)
+      parameters:
+        - { name: groupId, in: path, required: true, schema: { type: string } }
+      responses:
+        "200":
+          description: The removed entry
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/GroupGrant" }
+        "403": { $ref: "#/components/responses/Error" }
+        "404": { $ref: "#/components/responses/Error" }
+  /server-key:
+    get:
+      summary: Server public key, for a device being installed. Its fingerprint must be checked by a person before it is pinned.
+      security: []
+      responses:
+        "200":
+          description: Key and fingerprint
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  publicKey: { type: string }
+                  fingerprint: { type: string }
   /admin/server-key:
     get:
       summary: Server public key to provision on devices (admin)
@@ -279,7 +355,7 @@ components:
       type: object
       required: [code, message]
       properties:
-        code: { enum: [unauthorized, forbidden, not_found, invalid_command, device_offline, invalid_credentials, rate_limited, auth_unavailable, internal_error] }
+        code: { enum: [unauthorized, forbidden, not_found, invalid_command, device_offline, invalid_credentials, password_change_required, rate_limited, auth_unavailable, internal_error] }
         message: { type: string }
     AuthProvider:
       type: object
@@ -302,6 +378,21 @@ components:
         token: { type: string }
         expiresAt: { type: string, format: date-time }
         user: { $ref: "#/components/schemas/SessionUser" }
+    GroupGrantRequest:
+      type: object
+      required: [provider, group, role]
+      properties:
+        provider: { type: string, enum: [ldap, entra] }
+        group: { type: string, maxLength: 256 }
+        role: { type: string, enum: [viewer, operator, admin] }
+        label: { type: string, maxLength: 64 }
+    GroupGrant:
+      allOf:
+        - { $ref: "#/components/schemas/GroupGrantRequest" }
+        - type: object
+          required: [id]
+          properties:
+            id: { type: string }
     EnrollmentRequest:
       type: object
       required: [deviceId, name, model, fingerprint, status, requestedAt]
