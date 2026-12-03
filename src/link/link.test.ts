@@ -115,3 +115,12 @@ describe("screen messages", () => {
     expect(parseServerMessage(envelope("screen.image", { data: "<svg>", end: true })).ok).toBe(false);
   });
 });
+
+describe("audio messages", () => {
+  it("accepts_microphone_sound_speech_clips_and_stop", () => {
+    expect(parseDeviceMessage(envelope("audio.frame", { data: "AAAA" })).ok).toBe(true);
+    expect(parseServerMessage(envelope("audio.talk", { data: "AAAA" })).ok).toBe(true);
+    expect(parseServerMessage(envelope("audio.clip", { data: "AAAA", end: true })).ok).toBe(true);
+    expect(parseServerMessage(envelope("audio.stop", {})).ok).toBe(true);
+  });
+});

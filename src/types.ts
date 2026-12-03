@@ -28,6 +28,28 @@ export interface ScreenSpec {
   maxImageBytes: number;
 }
 
+/** A device with a microphone and speaker: raw PCM, 16 bit little endian, mono. */
+export interface AudioSpec {
+  sampleRate: 16000;
+  /** Longest sound clip the device plays. */
+  maxClipSeconds: number;
+}
+
+/** A clip of the shared soundboard. */
+export interface Sound {
+  id: string;
+  name: string;
+  durationMs: number;
+  createdBy: string;
+  createdAt: string;
+}
+
+export interface SoundUpload {
+  name: string;
+  /** PCM as in AudioSpec, base64. */
+  data: string;
+}
+
 export interface ScreenImageRequest {
   /** A JPEG, base64. */
   data: string;
@@ -80,6 +102,8 @@ export interface Capabilities {
   video?: VideoSpec;
   /** Present when the device can show pictures. */
   screen?: ScreenSpec;
+  /** Present when the device can hear and play sound. */
+  audio?: AudioSpec;
 }
 
 export interface ProtocolInfo {
@@ -137,7 +161,9 @@ export type ClientMessage =
   | { type: "command"; requestId: string; deviceId: string; command: CommandRequest }
   /** Start receiving video.frame for a device. The device only streams while someone watches. */
   | { type: "video.watch"; deviceId: string }
-  | { type: "video.unwatch"; deviceId: string };
+  | { type: "video.unwatch"; deviceId: string }
+  /** A piece of the operator's speech, base64 PCM. Takes control of the device. */
+  | { type: "audio.talk"; deviceId: string; data: string };
 
 /** Messages sent by the server to the console. */
 export type ServerMessage =
@@ -151,7 +177,9 @@ export type ServerMessage =
    * H.264. Pictures are dropped, never queued, when the console is slow, and an H.264 stream then
    * resumes at a key picture.
    */
-  | { type: "video.frame"; deviceId: string; at: string; data: string; key?: boolean };
+  | { type: "video.frame"; deviceId: string; at: string; data: string; key?: boolean }
+  /** What the microphone of a watched device hears, base64 PCM. Dropped when the console is slow. */
+  | { type: "audio.frame"; deviceId: string; data: string };
 
 /** viewer reads, operator also sends commands, admin also manages enrollment and sees server settings. */
 export type Role = "viewer" | "operator" | "admin";
