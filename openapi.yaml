@@ -326,6 +326,34 @@ paths:
         "400": { $ref: "#/components/responses/Error" }
         "404": { $ref: "#/components/responses/Error" }
         "409": { $ref: "#/components/responses/Error" }
+  /devices/{deviceId}/screen-image:
+    put:
+      summary: Show a JPEG on the screen of the device (operator or admin)
+      description: Takes control of the device. Control is kept while the picture is shown, for 10 minutes at most.
+      parameters: [{ $ref: "#/components/parameters/deviceId" }]
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [data]
+              properties:
+                data: { type: string, format: byte, description: A JPEG no larger than screen.maxImageBytes }
+      responses:
+        "204": { description: Sent to the device }
+        "400": { $ref: "#/components/responses/Error" }
+        "403": { $ref: "#/components/responses/Error" }
+        "404": { $ref: "#/components/responses/Error" }
+        "409": { $ref: "#/components/responses/Error" }
+    delete:
+      summary: Remove the picture from the screen (operator or admin)
+      parameters: [{ $ref: "#/components/parameters/deviceId" }]
+      responses:
+        "204": { description: Sent to the device }
+        "403": { $ref: "#/components/responses/Error" }
+        "404": { $ref: "#/components/responses/Error" }
+        "409": { $ref: "#/components/responses/Error" }
   /devices/{deviceId}/commands/{commandId}:
     get:
       summary: Get one command
@@ -421,6 +449,15 @@ components:
         status: { enum: [online, degraded, offline] }
         batteryPercent: { type: number, minimum: 0, maximum: 100 }
         lastSeen: { type: string, format: date-time }
+        connectionLog:
+          type: array
+          description: Latest connections and disconnections, newest first
+          items:
+            type: object
+            required: [at, isConnected]
+            properties:
+              at: { type: string, format: date-time }
+              isConnected: { type: boolean }
     ParamSpec:
       type: object
       required: [name, type, required, description]
@@ -453,10 +490,16 @@ components:
           description: Present when the device has a camera. Frames arrive as video.frame on the console WebSocket.
           required: [codec, width, height, maxFps]
           properties:
-            codec: { const: jpeg }
+            codec: { enum: [jpeg, h264] }
             width: { type: integer }
             height: { type: integer }
             maxFps: { type: integer }
+        screen:
+          type: object
+          description: Present when the device can show pictures
+          required: [maxImageBytes]
+          properties:
+            maxImageBytes: { type: integer }
     CommandRequest:
       type: object
       required: [action, params]
