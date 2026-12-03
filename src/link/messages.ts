@@ -46,8 +46,11 @@ export const videoSpec = z.object({
  */
 export const MAX_VIDEO_FRAME_CHARS = 48_000;
 
-/** A display the console can put pictures on. */
-export const screenSpec = z.object({ maxImageBytes: z.number().int().positive().max(1024 * 1024) });
+/** A display the console can put pictures on. A device with maxAnimationBytes also plays animated GIFs. */
+export const screenSpec = z.object({
+  maxImageBytes: z.number().int().positive().max(1024 * 1024),
+  maxAnimationBytes: z.number().int().positive().max(4 * 1024 * 1024).optional(),
+});
 
 /** Largest base64 part of a screen image in one message, for the same reason as video frames. */
 export const MAX_SCREEN_IMAGE_PART_CHARS = 48_000;
@@ -77,6 +80,20 @@ const personId = z.string().regex(/^ppl-[0-9a-f]{12}$/);
 const personName = z.string().min(1).max(64);
 /** A small JPEG of the face, taken by the device when the person accepted. */
 export const MAX_PHOTO_CHARS = 40_000;
+
+/** Largest base64 part of a picture sent for recognition. */
+export const MAX_FACE_PART_CHARS = 40_000;
+/** All parts of one picture together. */
+export const MAX_FACE_PICTURE_CHARS = 600_000;
+export const MAX_FACES_PER_PICTURE = 8;
+const share = z.number().min(0).max(1);
+const seenFace = z.object({
+  /** Left, top, right and bottom, in shares of the picture. */
+  box: z.tuple([share, share, share, share]),
+  /** Who it is, left out for a face that matches nobody the device may recognise. */
+  personId: personId.optional(),
+  similarity: z.number().min(-1).max(1),
+});
 
 /** A device that can register on a SIP server and be called. */
 export const phoneSpec = z.object({ transport: z.literal("udp") });
@@ -161,7 +178,14 @@ export const serverMessage = z.discriminatedUnion("type", [
     "people.sync",
     z.object({
       people: z.array(z.object({ personId, name: personName, role: personRole, expiresAt: z.string().datetime() })).max(MAX_SYNCED_PEOPLE),
+      /** True when the server recognises faces: the device may send it pictures with face.picture. */
+      recognises: z.boolean().optional(),
     }),
+  ),
+  /** Answer to a face.picture without personId. failed means the device has to look for itself. */
+  envelope(
+    "face.seen",
+    z.object({ ref: z.number().int().min(0), failed: z.boolean().optional(), faces: z.array(seenFace).max(MAX_FACES_PER_PICTURE) }),
   ),
   /** The SIP account to register, or null to stop. The device keeps it in memory only. */
   envelope("phone.configure", z.object({ account: phoneAccount.nullable() })),
@@ -228,6 +252,19 @@ export const deviceMessage = z.discriminatedUnion("type", [
       outcome: z.enum(["accepted", "declined", "failed"]),
       photo: z.string().regex(/^\/9j\/[A-Za-z0-9+/]*={0,2}$/).max(MAX_PHOTO_CHARS).optional(),
       message: z.string().max(200).optional(),
+    }),
+  ),
+  /**
+   * A camera picture for the server to recognise, in parts, only when people.sync said it does. With
+   * personId it is a picture of someone who is being enrolled and just accepted, which is not answered.
+   */
+  envelope(
+    "face.picture",
+    z.object({
+      ref: z.number().int().min(0),
+      personId: personId.optional(),
+      data: z.string().regex(/^[A-Za-z0-9+/]+={0,2}$/).max(MAX_FACE_PART_CHARS),
+      end: z.boolean(),
     }),
   ),
   /** A short piece of what the microphone hears, sent only while video was asked for. */

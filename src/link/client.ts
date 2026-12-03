@@ -180,6 +180,7 @@ export class DeviceLinkClient {
       this.options.onSettings?.(message);
       return;
     }
+    if (message.type === "face.seen") return; // the simulated device sends no pictures
     if (message.type === "session.controller") {
       this.options.onController?.(message.payload);
       return;

@@ -28,6 +28,8 @@ export interface ConnectionEvent {
 export interface ScreenSpec {
   /** Largest JPEG the device accepts. */
   maxImageBytes: number;
+  /** Largest animated GIF the device plays. Absent when it only shows still pictures. */
+  maxAnimationBytes?: number;
 }
 
 /** A device with a microphone and speaker: raw PCM, 16 bit little endian, mono. */
@@ -84,6 +86,8 @@ export interface Person {
   deviceIds: string[];
   /** JPEG, base64. */
   photo?: string;
+  /** Set when the server recognises faces: whether it has signatures of this person. */
+  hasServerFace?: boolean;
 }
 
 export interface PersonRequest {
