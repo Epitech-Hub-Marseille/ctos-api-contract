@@ -56,11 +56,40 @@ export const MAX_SCREEN_IMAGE_PART_CHARS = 48_000;
  * Sound travels as raw PCM, 16 bit little endian, mono, at sampleRate. A device reporting this sends
  * audio.frame while its camera streams, and plays audio.talk and audio.clip.
  */
-export const audioSpec = z.object({ sampleRate: z.literal(16_000), maxClipSeconds: z.number().int().min(1).max(60) });
+export const audioSpec = z.object({
+  sampleRate: z.literal(16_000),
+  maxClipSeconds: z.number().int().min(1).max(60),
+  /** True when the device plays audio.announce. */
+  announcements: z.boolean().optional(),
+});
 
 /** Largest base64 audio data in one message. */
 export const MAX_AUDIO_CHARS = 48_000;
 const audioData = z.string().regex(/^[A-Za-z0-9+/]+={0,2}$/).max(MAX_AUDIO_CHARS);
+
+export const personRole = z.enum(["admin", "operator", "normal"]);
+
+/** A device that can enrol faces of consenting people and recognise them. */
+export const peopleSpec = z.object({ maxPeople: z.number().int().min(1).max(200) });
+/** Keeps people.sync within a frame. */
+export const MAX_SYNCED_PEOPLE = 200;
+const personId = z.string().regex(/^ppl-[0-9a-f]{12}$/);
+const personName = z.string().min(1).max(64);
+/** A small JPEG of the face, taken by the device when the person accepted. */
+export const MAX_PHOTO_CHARS = 40_000;
+
+/** A device that can register on a SIP server and be called. */
+export const phoneSpec = z.object({ transport: z.literal("udp") });
+export const phoneAccount = z.object({
+  /** Host name or IPv4 address of the SIP server. */
+  server: z.string().regex(/^[A-Za-z0-9.-]+$/).max(255),
+  port: z.number().int().min(1).max(65535),
+  /** The extension. */
+  username: z.string().regex(/^[A-Za-z0-9._+*#-]+$/).max(64),
+  password: z.string().min(1).max(128),
+  /** How long the device rings before it answers by itself. */
+  answerAfterSeconds: z.number().int().min(2).max(60),
+});
 
 const paramValue = z.union([z.number(), z.string(), z.boolean()]);
 const paramSpec = z.object({
@@ -112,8 +141,30 @@ export const serverMessage = z.discriminatedUnion("type", [
   envelope("audio.talk", z.object({ data: audioData })),
   /** A part of a sound clip, played once the part with end set arrived. */
   envelope("audio.clip", z.object({ data: audioData, end: z.boolean() })),
+  /**
+   * A part of a spoken announcement of the server, played once the part with end set arrived. It needs
+   * nobody in control, does not interrupt the operator's sound, and the device may be set not to play it.
+   */
+  envelope("audio.announce", z.object({ data: audioData, end: z.boolean() })),
   /** Stop playing the clip and the speech. */
   envelope("audio.stop", z.object({})),
+  /**
+   * Asks the person in front of the device for their consent. The device shows what will be stored and
+   * only takes the face when they accept on its screen. Answered with people.enrolment.
+   */
+  envelope("people.enrol", z.object({ personId, name: personName, role: personRole, requestedBy: z.string().max(64) })),
+  /**
+   * Everyone whose face this device may keep. It forgets any other face it enrolled for ctOS, so
+   * removals reach a device that was offline.
+   */
+  envelope(
+    "people.sync",
+    z.object({
+      people: z.array(z.object({ personId, name: personName, role: personRole, expiresAt: z.string().datetime() })).max(MAX_SYNCED_PEOPLE),
+    }),
+  ),
+  /** The SIP account to register, or null to stop. The device keeps it in memory only. */
+  envelope("phone.configure", z.object({ account: phoneAccount.nullable() })),
   /**
    * An operator took control from the console, or control ended. Sent before the first command of a
    * control session, and again after session.ready while someone is still in control.
@@ -145,6 +196,8 @@ export const deviceMessage = z.discriminatedUnion("type", [
       video: videoSpec.optional(),
       screen: screenSpec.optional(),
       audio: audioSpec.optional(),
+      people: peopleSpec.optional(),
+      phone: phoneSpec.optional(),
     }),
   ),
   envelope(
@@ -165,6 +218,16 @@ export const deviceMessage = z.discriminatedUnion("type", [
       data: z.string().regex(/^[A-Za-z0-9+/]+={0,2}$/).max(MAX_VIDEO_FRAME_CHARS),
       key: z.boolean().optional(),
       end: z.boolean().optional(),
+    }),
+  ),
+  /** Answer to people.enrol. The photo is only sent when the person accepted. */
+  envelope(
+    "people.enrolment",
+    z.object({
+      personId,
+      outcome: z.enum(["accepted", "declined", "failed"]),
+      photo: z.string().regex(/^\/9j\/[A-Za-z0-9+/]*={0,2}$/).max(MAX_PHOTO_CHARS).optional(),
+      message: z.string().max(200).optional(),
     }),
   ),
   /** A short piece of what the microphone hears, sent only while video was asked for. */

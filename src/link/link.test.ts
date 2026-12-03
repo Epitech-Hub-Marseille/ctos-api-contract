@@ -124,3 +124,21 @@ describe("audio messages", () => {
     expect(parseServerMessage(envelope("audio.stop", {})).ok).toBe(true);
   });
 });
+
+describe("people and phone messages", () => {
+  const account = { server: "pbx.local", port: 5060, username: "6001", password: "secret", answerAfterSeconds: 5 };
+
+  it("accepts_an_enrolment_and_its_answer", () => {
+    const person = { personId: "ppl-0123456789ab", name: "Camille", role: "normal" };
+    expect(parseServerMessage(envelope("people.enrol", { ...person, requestedBy: "Alex" })).ok).toBe(true);
+    expect(parseServerMessage(envelope("people.sync", { people: [{ ...person, expiresAt: "2027-01-01T00:00:00.000Z" }] })).ok).toBe(true);
+    expect(parseDeviceMessage(envelope("people.enrolment", { personId: person.personId, outcome: "accepted", photo: "/9j/AAAA" })).ok).toBe(true);
+  });
+
+  it("refuses_a_photo_that_is_not_a_jpeg_and_an_account_that_could_forge_headers", () => {
+    expect(parseDeviceMessage(envelope("people.enrolment", { personId: "ppl-0123456789ab", outcome: "accepted", photo: "iVBORw0K" })).ok).toBe(false);
+    expect(parseServerMessage(envelope("phone.configure", { account })).ok).toBe(true);
+    expect(parseServerMessage(envelope("phone.configure", { account: null })).ok).toBe(true);
+    expect(parseServerMessage(envelope("phone.configure", { account: { ...account, username: "6001\r\nVia: x" } })).ok).toBe(false);
+  });
+});

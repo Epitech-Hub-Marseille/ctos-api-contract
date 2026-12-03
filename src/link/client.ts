@@ -10,7 +10,11 @@ type Report = Extract<DeviceMessage, { type: "capabilities.report" }>["payload"]
 type VideoReport = NonNullable<Report["video"]>;
 type ScreenReport = NonNullable<Report["screen"]>;
 type AudioReport = NonNullable<Report["audio"]>;
-type AudioMessage = Extract<ServerMessage, { type: "audio.talk" | "audio.clip" | "audio.stop" }>;
+type AudioMessage = Extract<ServerMessage, { type: "audio.talk" | "audio.clip" | "audio.announce" | "audio.stop" }>;
+type PeopleReport = NonNullable<Report["people"]>;
+type PhoneReport = NonNullable<Report["phone"]>;
+type SettingsMessage = Extract<ServerMessage, { type: "people.enrol" | "people.sync" | "phone.configure" }>;
+type Enrolment = Extract<DeviceMessage, { type: "people.enrolment" }>["payload"];
 type CommandPayload = Extract<ServerMessage, { type: "command" }>["payload"];
 type ControllerPayload = Extract<ServerMessage, { type: "session.controller" }>["payload"];
 
@@ -27,7 +31,7 @@ export interface DeviceLinkOptions {
   /** Pinned server public key. Provision it out of band, never fetch it from the server itself. */
   serverPublicKey: string;
   /** What the device can do. Sent once per connection so the console can build its controls. */
-  report: { protocol: string; model: string; actions: ActionList; video?: VideoReport; screen?: ScreenReport; audio?: AudioReport };
+  report: { protocol: string; model: string; actions: ActionList; video?: VideoReport; screen?: ScreenReport; audio?: AudioReport; people?: PeopleReport; phone?: PhoneReport };
   /**
    * Runs one command. For orders the return value becomes the final command.result.
    * For direct commands the return value is ignored.
@@ -39,6 +43,8 @@ export interface DeviceLinkOptions {
   onScreenImage?: (part: { data: string; end: boolean } | null) => void;
   /** Called with speech and clips to play, and with audio.stop. */
   onAudio?: (message: Pick<AudioMessage, "type" | "payload">) => void;
+  /** Called with enrolment requests, the list of people and the SIP account. */
+  onSettings?: (message: Pick<SettingsMessage, "type" | "payload">) => void;
   /** Called when someone takes control from the console, and when control ends. */
   onController?: (controller: ControllerPayload) => void;
   onStateChange?: (state: "connecting" | "ready" | "closed", detail?: string) => void;
@@ -84,6 +90,11 @@ export class DeviceLinkClient {
   /** Sends a piece of microphone sound. Returns false when the link is not ready. */
   sendAudioFrame(pcm: Buffer): boolean {
     return this.send("audio.frame", { data: pcm.toString("base64") });
+  }
+
+  /** Answers people.enrol. */
+  sendEnrolment(enrolment: Enrolment): boolean {
+    return this.send("people.enrolment", enrolment);
   }
 
   private send<T extends DeviceMessage["type"]>(
@@ -161,8 +172,12 @@ export class DeviceLinkClient {
       this.options.onScreenImage?.(null);
       return;
     }
-    if (message.type === "audio.talk" || message.type === "audio.clip" || message.type === "audio.stop") {
+    if (message.type === "audio.talk" || message.type === "audio.clip" || message.type === "audio.announce" || message.type === "audio.stop") {
       this.options.onAudio?.(message);
+      return;
+    }
+    if (message.type === "people.enrol" || message.type === "people.sync" || message.type === "phone.configure") {
+      this.options.onSettings?.(message);
       return;
     }
     if (message.type === "session.controller") {
