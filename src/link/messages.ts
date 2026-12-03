@@ -52,6 +52,16 @@ export const screenSpec = z.object({ maxImageBytes: z.number().int().positive().
 /** Largest base64 part of a screen image in one message, for the same reason as video frames. */
 export const MAX_SCREEN_IMAGE_PART_CHARS = 48_000;
 
+/**
+ * Sound travels as raw PCM, 16 bit little endian, mono, at sampleRate. A device reporting this sends
+ * audio.frame while its camera streams, and plays audio.talk and audio.clip.
+ */
+export const audioSpec = z.object({ sampleRate: z.literal(16_000), maxClipSeconds: z.number().int().min(1).max(60) });
+
+/** Largest base64 audio data in one message. */
+export const MAX_AUDIO_CHARS = 48_000;
+const audioData = z.string().regex(/^[A-Za-z0-9+/]+={0,2}$/).max(MAX_AUDIO_CHARS);
+
 const paramValue = z.union([z.number(), z.string(), z.boolean()]);
 const paramSpec = z.object({
   name: z.string().max(64),
@@ -98,6 +108,12 @@ export const serverMessage = z.discriminatedUnion("type", [
     z.object({ data: z.string().regex(/^[A-Za-z0-9+/]+={0,2}$/).max(MAX_SCREEN_IMAGE_PART_CHARS), end: z.boolean() }),
   ),
   envelope("screen.clear", z.object({})),
+  /** Live speech of the operator in control, played as it arrives. */
+  envelope("audio.talk", z.object({ data: audioData })),
+  /** A part of a sound clip, played once the part with end set arrived. */
+  envelope("audio.clip", z.object({ data: audioData, end: z.boolean() })),
+  /** Stop playing the clip and the speech. */
+  envelope("audio.stop", z.object({})),
   /**
    * An operator took control from the console, or control ended. Sent before the first command of a
    * control session, and again after session.ready while someone is still in control.
@@ -128,6 +144,7 @@ export const deviceMessage = z.discriminatedUnion("type", [
       actions: z.array(actionSpec).max(100),
       video: videoSpec.optional(),
       screen: screenSpec.optional(),
+      audio: audioSpec.optional(),
     }),
   ),
   envelope(
@@ -150,6 +167,8 @@ export const deviceMessage = z.discriminatedUnion("type", [
       end: z.boolean().optional(),
     }),
   ),
+  /** A short piece of what the microphone hears, sent only while video was asked for. */
+  envelope("audio.frame", z.object({ data: audioData })),
   envelope(
     "command.result",
     z.object({

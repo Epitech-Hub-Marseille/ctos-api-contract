@@ -9,6 +9,8 @@ type ActionList = Extract<DeviceMessage, { type: "capabilities.report" }>["paylo
 type Report = Extract<DeviceMessage, { type: "capabilities.report" }>["payload"];
 type VideoReport = NonNullable<Report["video"]>;
 type ScreenReport = NonNullable<Report["screen"]>;
+type AudioReport = NonNullable<Report["audio"]>;
+type AudioMessage = Extract<ServerMessage, { type: "audio.talk" | "audio.clip" | "audio.stop" }>;
 type CommandPayload = Extract<ServerMessage, { type: "command" }>["payload"];
 type ControllerPayload = Extract<ServerMessage, { type: "session.controller" }>["payload"];
 
@@ -25,7 +27,7 @@ export interface DeviceLinkOptions {
   /** Pinned server public key. Provision it out of band, never fetch it from the server itself. */
   serverPublicKey: string;
   /** What the device can do. Sent once per connection so the console can build its controls. */
-  report: { protocol: string; model: string; actions: ActionList; video?: VideoReport; screen?: ScreenReport };
+  report: { protocol: string; model: string; actions: ActionList; video?: VideoReport; screen?: ScreenReport; audio?: AudioReport };
   /**
    * Runs one command. For orders the return value becomes the final command.result.
    * For direct commands the return value is ignored.
@@ -35,6 +37,8 @@ export interface DeviceLinkOptions {
   onVideo?: (request: { streaming: boolean; fps: number }) => void;
   /** Called with each part of a picture for the screen, and with null when it is to be removed. */
   onScreenImage?: (part: { data: string; end: boolean } | null) => void;
+  /** Called with speech and clips to play, and with audio.stop. */
+  onAudio?: (message: Pick<AudioMessage, "type" | "payload">) => void;
   /** Called when someone takes control from the console, and when control ends. */
   onController?: (controller: ControllerPayload) => void;
   onStateChange?: (state: "connecting" | "ready" | "closed", detail?: string) => void;
@@ -75,6 +79,11 @@ export class DeviceLinkClient {
     const data = jpeg.toString("base64");
     if (data.length > MAX_VIDEO_FRAME_CHARS) return false;
     return this.send("video.frame", { data });
+  }
+
+  /** Sends a piece of microphone sound. Returns false when the link is not ready. */
+  sendAudioFrame(pcm: Buffer): boolean {
+    return this.send("audio.frame", { data: pcm.toString("base64") });
   }
 
   private send<T extends DeviceMessage["type"]>(
@@ -150,6 +159,10 @@ export class DeviceLinkClient {
     }
     if (message.type === "screen.clear") {
       this.options.onScreenImage?.(null);
+      return;
+    }
+    if (message.type === "audio.talk" || message.type === "audio.clip" || message.type === "audio.stop") {
+      this.options.onAudio?.(message);
       return;
     }
     if (message.type === "session.controller") {

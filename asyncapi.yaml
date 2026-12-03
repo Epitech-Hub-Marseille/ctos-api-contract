@@ -17,6 +17,8 @@ channels:
       auth: { payload: { $ref: "#/components/schemas/Auth" } }
       subscribe: { payload: { $ref: "#/components/schemas/Subscribe" } }
       command: { payload: { $ref: "#/components/schemas/Command" } }
+      audioTalk: { payload: { type: object, properties: { type: { const: audio.talk }, deviceId: { type: string }, data: { type: string } } } }
+      audioFrame: { payload: { type: object, properties: { type: { const: audio.frame }, deviceId: { type: string }, data: { type: string } } } }
       authOk: { payload: { type: object, properties: { type: { const: auth.ok } } } }
       error: { payload: { type: object, properties: { type: { const: error } } } }
       deviceStatus: { payload: { type: object, properties: { type: { const: device.status } } } }
@@ -30,6 +32,7 @@ operations:
       - { $ref: "#/channels/device/messages/auth" }
       - { $ref: "#/channels/device/messages/subscribe" }
       - { $ref: "#/channels/device/messages/command" }
+      - { $ref: "#/channels/device/messages/audioTalk" }
   receiveServerMessages:
     action: receive
     channel: { $ref: "#/channels/device" }
@@ -39,6 +42,7 @@ operations:
       - { $ref: "#/channels/device/messages/deviceStatus" }
       - { $ref: "#/channels/device/messages/telemetry" }
       - { $ref: "#/channels/device/messages/commandUpdate" }
+      - { $ref: "#/channels/device/messages/audioFrame" }
 components:
   schemas:
     Auth:
