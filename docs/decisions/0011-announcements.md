@@ -10,6 +10,7 @@ People near a device should hear when something overrides it: somebody takes con
 - Control can be given up early with `DELETE /devices/{deviceId}/control`. Devices carry `controller`, so that consoles can show who holds it.
 - A failed order is announced with the reason the device gave.
 - The server gives the speech a radio sound before sending it, and opens the important lines (control taken, errors, overrides of other systems) with a buzz made from tones. Devices only play what arrives.
+- Driving is announced again when it starts after 30 seconds of standing still, also for who was announced taking control long before.
 - Repeats are held back: the same user taking control again, or watching again, within 10 minutes is silent.
 - Operators can also have typed text said in the same voice (`POST /devices/{deviceId}/announcement`), as an alternative to the `speak` order of the device. It takes control.
 - The speech service is separate and optional. Without it nothing is announced and `POST /announcements` answers 503.

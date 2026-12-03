@@ -328,7 +328,7 @@ paths:
         "409": { $ref: "#/components/responses/Error" }
   /devices/{deviceId}/screen-image:
     put:
-      summary: Show a JPEG on the screen of the device (operator or admin)
+      summary: Show a JPEG or an animated GIF on the screen of the device (operator or admin)
       description: Takes control of the device. Control is kept while the picture is shown, for 10 minutes at most.
       parameters: [{ $ref: "#/components/parameters/deviceId" }]
       requestBody:
@@ -339,7 +339,7 @@ paths:
               type: object
               required: [data]
               properties:
-                data: { type: string, format: byte, description: A JPEG no larger than screen.maxImageBytes }
+                data: { type: string, format: byte, description: "A JPEG no larger than screen.maxImageBytes, or a GIF no larger than screen.maxAnimationBytes" }
       responses:
         "204": { description: Sent to the device }
         "400": { $ref: "#/components/responses/Error" }
@@ -689,6 +689,7 @@ components:
           required: [maxImageBytes]
           properties:
             maxImageBytes: { type: integer }
+            maxAnimationBytes: { type: integer, description: Present when the device plays animated GIFs }
         people:
           type: object
           description: Present when the device can enrol and recognise people
