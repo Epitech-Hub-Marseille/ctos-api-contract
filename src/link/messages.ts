@@ -34,17 +34,23 @@ export type Challenge = z.infer<typeof challenge>;
 export type Auth = z.infer<typeof auth>;
 
 export const videoSpec = z.object({
-  codec: z.literal("jpeg"),
+  codec: z.enum(["jpeg", "h264"]),
   width: z.number().int().positive().max(4096),
   height: z.number().int().positive().max(4096),
   maxFps: z.number().int().min(1).max(30),
 });
 
 /**
- * Largest base64 frame in characters. It keeps the whole encrypted frame under MAX_FRAME_BYTES,
- * which is about 36 KB of JPEG: enough for 320x240 at medium quality.
+ * Largest base64 video data in one message. It keeps the whole encrypted frame under MAX_FRAME_BYTES,
+ * which is about 36 KB: enough for a 320x240 JPEG. Larger H.264 pictures are split over messages.
  */
 export const MAX_VIDEO_FRAME_CHARS = 48_000;
+
+/** A display the console can put pictures on. */
+export const screenSpec = z.object({ maxImageBytes: z.number().int().positive().max(1024 * 1024) });
+
+/** Largest base64 part of a screen image in one message, for the same reason as video frames. */
+export const MAX_SCREEN_IMAGE_PART_CHARS = 48_000;
 
 const paramValue = z.union([z.number(), z.string(), z.boolean()]);
 const paramSpec = z.object({
@@ -77,9 +83,21 @@ const envelope = <T extends string, P extends z.ZodTypeAny>(type: T, payload: P)
 
 export const serverMessage = z.discriminatedUnion("type", [
   envelope("session.ready", z.object({ serverTime: z.number().int() })),
-  /** Someone is watching: start sending video.frame at most fps times a second. */
+  /**
+   * Someone is watching: start sending video.frame at most fps times a second. Sent again while an
+   * H.264 stream is running when another watcher joins: the device answers with a key picture.
+   */
   envelope("video.start", z.object({ fps: z.number().int().min(1).max(30) })),
   envelope("video.stop", z.object({})),
+  /**
+   * A part of a JPEG to show on the screen. The parts of one picture follow each other and the last
+   * one has end set. The device drops the picture when control ends or passes to somebody else.
+   */
+  envelope(
+    "screen.image",
+    z.object({ data: z.string().regex(/^[A-Za-z0-9+/]+={0,2}$/).max(MAX_SCREEN_IMAGE_PART_CHARS), end: z.boolean() }),
+  ),
+  envelope("screen.clear", z.object({})),
   /**
    * An operator took control from the console, or control ended. Sent before the first command of a
    * control session, and again after session.ready while someone is still in control.
@@ -109,6 +127,7 @@ export const deviceMessage = z.discriminatedUnion("type", [
       model: z.string().max(64),
       actions: z.array(actionSpec).max(100),
       video: videoSpec.optional(),
+      screen: screenSpec.optional(),
     }),
   ),
   envelope(
@@ -118,7 +137,19 @@ export const deviceMessage = z.discriminatedUnion("type", [
       metrics: z.record(z.string(), z.union([z.number(), z.string()])),
     }),
   ),
-  envelope("video.frame", z.object({ data: z.string().regex(/^[A-Za-z0-9+/]+={0,2}$/).max(MAX_VIDEO_FRAME_CHARS) })),
+  /**
+   * jpeg: data is one picture. h264: data is a part of one Annex B access unit, parts of a picture
+   * follow each other and the last one has end set. key marks the parts of a key picture, which
+   * starts with its parameter sets.
+   */
+  envelope(
+    "video.frame",
+    z.object({
+      data: z.string().regex(/^[A-Za-z0-9+/]+={0,2}$/).max(MAX_VIDEO_FRAME_CHARS),
+      key: z.boolean().optional(),
+      end: z.boolean().optional(),
+    }),
+  ),
   envelope(
     "command.result",
     z.object({

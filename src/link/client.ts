@@ -6,7 +6,9 @@ import { DeviceHandshake } from "./handshake.js";
 import { MAX_VIDEO_FRAME_CHARS, parseChallenge, parseServerMessage, type DeviceMessage, type ServerMessage } from "./messages.js";
 
 type ActionList = Extract<DeviceMessage, { type: "capabilities.report" }>["payload"]["actions"];
-type VideoReport = NonNullable<Extract<DeviceMessage, { type: "capabilities.report" }>["payload"]["video"]>;
+type Report = Extract<DeviceMessage, { type: "capabilities.report" }>["payload"];
+type VideoReport = NonNullable<Report["video"]>;
+type ScreenReport = NonNullable<Report["screen"]>;
 type CommandPayload = Extract<ServerMessage, { type: "command" }>["payload"];
 type ControllerPayload = Extract<ServerMessage, { type: "session.controller" }>["payload"];
 
@@ -23,7 +25,7 @@ export interface DeviceLinkOptions {
   /** Pinned server public key. Provision it out of band, never fetch it from the server itself. */
   serverPublicKey: string;
   /** What the device can do. Sent once per connection so the console can build its controls. */
-  report: { protocol: string; model: string; actions: ActionList; video?: VideoReport };
+  report: { protocol: string; model: string; actions: ActionList; video?: VideoReport; screen?: ScreenReport };
   /**
    * Runs one command. For orders the return value becomes the final command.result.
    * For direct commands the return value is ignored.
@@ -31,6 +33,8 @@ export interface DeviceLinkOptions {
   onCommand: (command: CommandPayload) => Promise<CommandOutcome | void> | CommandOutcome | void;
   /** Called when the server asks for video to start (with the frame rate) or stop. */
   onVideo?: (request: { streaming: boolean; fps: number }) => void;
+  /** Called with each part of a picture for the screen, and with null when it is to be removed. */
+  onScreenImage?: (part: { data: string; end: boolean } | null) => void;
   /** Called when someone takes control from the console, and when control ends. */
   onController?: (controller: ControllerPayload) => void;
   onStateChange?: (state: "connecting" | "ready" | "closed", detail?: string) => void;
@@ -138,6 +142,14 @@ export class DeviceLinkClient {
     }
     if (message.type === "video.stop") {
       this.options.onVideo?.({ streaming: false, fps: 0 });
+      return;
+    }
+    if (message.type === "screen.image") {
+      this.options.onScreenImage?.(message.payload);
+      return;
+    }
+    if (message.type === "screen.clear") {
+      this.options.onScreenImage?.(null);
       return;
     }
     if (message.type === "session.controller") {

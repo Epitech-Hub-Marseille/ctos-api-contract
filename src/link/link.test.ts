@@ -92,6 +92,9 @@ describe("video messages", () => {
     expect(parseDeviceMessage(envelope("video.frame", { data: "/9j/4AAQ" })).ok).toBe(true);
     expect(parseServerMessage(envelope("video.start", { fps: 10 })).ok).toBe(true);
   });
+  it("accepts_a_part_of_an_h264_picture", () => {
+    expect(parseDeviceMessage(envelope("video.frame", { data: "AAAAAWdC", key: true, end: false })).ok).toBe(true);
+  });
   it("rejects_a_frame_that_is_not_base64", () => {
     expect(parseDeviceMessage(envelope("video.frame", { data: "<svg onload=alert(1)>" })).ok).toBe(false);
   });
@@ -100,5 +103,15 @@ describe("video messages", () => {
   });
   it("rejects_a_frame_rate_outside_1_to_30", () => {
     expect(parseServerMessage(envelope("video.start", { fps: 120 })).ok).toBe(false);
+  });
+});
+
+describe("screen messages", () => {
+  it("accepts_a_part_of_a_picture_and_a_request_to_remove_it", () => {
+    expect(parseServerMessage(envelope("screen.image", { data: "/9j/4AAQ", end: false })).ok).toBe(true);
+    expect(parseServerMessage(envelope("screen.clear", {})).ok).toBe(true);
+  });
+  it("rejects_a_part_that_is_not_base64", () => {
+    expect(parseServerMessage(envelope("screen.image", { data: "<svg>", end: true })).ok).toBe(false);
   });
 });

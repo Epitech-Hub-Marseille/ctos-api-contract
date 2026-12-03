@@ -12,6 +12,25 @@ export interface Device {
   batteryPercent: number;
   /** ISO 8601 timestamp of the last message received from the device. */
   lastSeen: string;
+  /** Latest connections and disconnections, newest first. Kept in memory by the server. */
+  connectionLog?: ConnectionEvent[];
+}
+
+export interface ConnectionEvent {
+  /** ISO 8601 timestamp. */
+  at: string;
+  isConnected: boolean;
+}
+
+/** A display the console can put pictures on. */
+export interface ScreenSpec {
+  /** Largest JPEG the device accepts. */
+  maxImageBytes: number;
+}
+
+export interface ScreenImageRequest {
+  /** A JPEG, base64. */
+  data: string;
 }
 
 export type ParamValue = number | string | boolean;
@@ -45,9 +64,9 @@ export interface ActionSpec {
   params: ParamSpec[];
 }
 
-/** Camera a device can stream. Frames are JPEG images sent over the encrypted link. */
+/** Camera a device can stream over the encrypted link, as JPEG pictures or an H.264 stream. */
 export interface VideoSpec {
-  codec: "jpeg";
+  codec: "jpeg" | "h264";
   width: number;
   height: number;
   maxFps: number;
@@ -59,6 +78,8 @@ export interface Capabilities {
   actions: ActionSpec[];
   /** Present when the device has a camera. */
   video?: VideoSpec;
+  /** Present when the device can show pictures. */
+  screen?: ScreenSpec;
 }
 
 export interface ProtocolInfo {
@@ -125,8 +146,12 @@ export type ServerMessage =
   | { type: "device.status"; device: Device }
   | { type: "telemetry"; sample: TelemetrySample }
   | { type: "command.update"; requestId?: string; command: CommandRecord }
-  /** One JPEG frame, base64. Frames are dropped, never queued, when the console is slow. */
-  | { type: "video.frame"; deviceId: string; at: string; data: string };
+  /**
+   * One whole picture, base64: a JPEG, or an H.264 Annex B access unit. key is only present for
+   * H.264. Pictures are dropped, never queued, when the console is slow, and an H.264 stream then
+   * resumes at a key picture.
+   */
+  | { type: "video.frame"; deviceId: string; at: string; data: string; key?: boolean };
 
 /** viewer reads, operator also sends commands, admin also manages enrollment and sees server settings. */
 export type Role = "viewer" | "operator" | "admin";

@@ -19,4 +19,4 @@ Robots such as Buddy have a camera and operators want to see it in the console. 
 ## Trade-offs
 - JPEG frames at 10 fps use far more bandwidth than a real video codec, and base64 adds a third. Fine for 320x240 over a LAN or a good link, not for high resolution.
 - No audio, no recording.
-- Moving to a codec later means adding a `codec` value to the capabilities, the field is already there for that.
+- Moving to a codec later means adding a `codec` value to the capabilities, the field is already there for that. Done for H.264 in decision 0007.
