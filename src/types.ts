@@ -14,6 +14,8 @@ export interface Device {
   lastSeen: string;
   /** Latest connections and disconnections, newest first. Kept in memory by the server. */
   connectionLog?: ConnectionEvent[];
+  /** Who is in control of the device, absent when nobody is. */
+  controller?: { username: string; displayName: string };
 }
 
 export interface ConnectionEvent {
@@ -33,6 +35,19 @@ export interface AudioSpec {
   sampleRate: 16000;
   /** Longest sound clip the device plays. */
   maxClipSeconds: number;
+  /** True when the device plays spoken announcements of the server. */
+  announcements?: boolean;
+}
+
+/** Overrides of other systems that an operator, or such a system, can have announced. */
+export type AnnouncementKind = "door_override" | "lockdown" | "system_override" | "security_alert";
+
+export interface AnnouncementRequest {
+  kind: AnnouncementKind;
+  /** What it concerns, for example a door name. Read aloud. */
+  subject?: string;
+  /** One device, or every connected one that announces when left out. */
+  deviceId?: string;
 }
 
 /** A clip of the shared soundboard. */
@@ -48,6 +63,47 @@ export interface SoundUpload {
   name: string;
   /** PCM as in AudioSpec, base64. */
   data: string;
+}
+
+/** A label on an enrolled person. It grants no right in the console. */
+export type PersonRole = "admin" | "operator" | "normal";
+
+/** Someone who consented, or is being asked, to be recognised by devices. */
+export interface Person {
+  id: string;
+  name: string;
+  role: PersonRole;
+  /** pending until the person accepted on a device. */
+  status: "pending" | "enrolled";
+  createdBy: string;
+  createdAt: string;
+  consentedAt?: string;
+  /** Everything about the person is deleted at this time. */
+  expiresAt?: string;
+  /** Devices that learned the face. */
+  deviceIds: string[];
+  /** JPEG, base64. */
+  photo?: string;
+}
+
+export interface PersonRequest {
+  name: string;
+  role: PersonRole;
+  /** The device the person stands in front of. */
+  deviceId: string;
+}
+
+/** SIP account of a device, as the console reads it back. The password is write only. */
+export interface PhoneSettings {
+  server: string;
+  port: number;
+  username: string;
+  answerAfterSeconds: number;
+}
+
+export interface PhoneSettingsRequest extends PhoneSettings {
+  /** Left out to keep the stored password. */
+  password?: string;
 }
 
 export interface ScreenImageRequest {
@@ -104,6 +160,10 @@ export interface Capabilities {
   screen?: ScreenSpec;
   /** Present when the device can hear and play sound. */
   audio?: AudioSpec;
+  /** Present when the device can enrol and recognise people. */
+  people?: { maxPeople: number };
+  /** Present when the device can be called over SIP. Its state is in the telemetry metric "phone". */
+  phone?: { transport: "udp" };
 }
 
 export interface ProtocolInfo {
@@ -179,7 +239,9 @@ export type ServerMessage =
    */
   | { type: "video.frame"; deviceId: string; at: string; data: string; key?: boolean }
   /** What the microphone of a watched device hears, base64 PCM. Dropped when the console is slow. */
-  | { type: "audio.frame"; deviceId: string; data: string };
+  | { type: "audio.frame"; deviceId: string; data: string }
+  /** How an enrolment ended, for operators and admins subscribed to the device. */
+  | { type: "people.update"; deviceId: string; personId: string; outcome: "accepted" | "declined" | "failed"; message?: string };
 
 /** viewer reads, operator also sends commands, admin also manages enrollment and sees server settings. */
 export type Role = "viewer" | "operator" | "admin";
