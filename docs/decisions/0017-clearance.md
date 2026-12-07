@@ -4,7 +4,8 @@
 Access to what ctZNOS knows should depend on a clearance, given by ctOS group, intersite, per site and per department.
 
 ## Decision
-- Admins define ranked levels (code, name, colour) or take a preset. A higher rank includes the lower ones.
+- There are several kinds of clearance, each with its own ranked levels (code, name, colour), added empty or from a preset. Ranks only compare within a kind: a requirement names one level, and only grants of its kind meet it.
+- Levels stored before kinds existed are moved to a kind called General.
 - A grant gives a level to a ctOS group (viewer, operator), to the people of a site, to a department or to one person, for every site or for one.
 - A site, department or project may require a level. A site's requirement covers its window, building plans, racks and network.
 - A user's clearance is the highest of their group's grants and of the grants reaching the ctZNOS profile with their address. Something without a site, a project, counts intersite grants only.

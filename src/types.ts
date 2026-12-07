@@ -311,9 +311,16 @@ export interface FloorPlanRequest {
   image?: string;
 }
 
-/** One step of the clearance scale. A higher rank also gives what every lower one gives. */
+/** An independent scale, for example "General" or "Hub". A person may hold a level in each. */
+export interface ClearanceKind {
+  id: string;
+  name: string;
+}
+
+/** One step of the scale of a kind. A higher rank also gives what every lower one of that kind gives. */
 export interface ClearanceLevel {
   id: string;
+  kindId: string;
   /** Short mark, for example "C", "3" or "NS". */
   code: string;
   name: string;
@@ -339,13 +346,15 @@ export interface ClearanceGrant {
 
 export type ClearanceGrantRequest = Omit<ClearanceGrant, "id">;
 
+/** A ready made kind with its levels. */
 export interface ClearancePreset {
   id: string;
   name: string;
-  levels: ClearanceLevelRequest[];
+  levels: Omit<ClearanceLevelRequest, "kindId">[];
 }
 
 export interface ClearanceScheme {
+  kinds: ClearanceKind[];
   levels: ClearanceLevel[];
   grants: ClearanceGrant[];
   presets: ClearancePreset[];
@@ -353,6 +362,8 @@ export interface ClearanceScheme {
 
 /** What a person is cleared to, somewhere. */
 export interface PersonClearance {
+  /** Name of the kind. */
+  kind: string;
   /** Absent for intersite. */
   site?: string;
   code: string;

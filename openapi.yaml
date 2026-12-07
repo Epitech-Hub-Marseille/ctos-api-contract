@@ -589,12 +589,25 @@ paths:
     delete:
       summary: Delete a level nothing uses (admin)
       responses: { "204": { description: Deleted }, "400": { $ref: "#/components/responses/Error" } }
+  /clearance/kinds:
+    post:
+      summary: Add an empty kind (admin)
+      responses: { "201": { description: Created }, "400": { $ref: "#/components/responses/Error" } }
+  /clearance/kinds/{kindId}:
+    parameters:
+      - { name: kindId, in: path, required: true, schema: { type: string } }
+    put:
+      summary: Rename a kind (admin)
+      responses: { "200": { description: Updated } }
+    delete:
+      summary: Delete a kind and its levels, while none is in use (admin)
+      responses: { "204": { description: Deleted }, "400": { $ref: "#/components/responses/Error" } }
   /clearance/presets/{presetId}:
     post:
-      summary: Replace the scale with a preset, while no level is in use (admin)
+      summary: Add a kind with the levels of a preset (admin)
       parameters:
         - { name: presetId, in: path, required: true, schema: { type: string } }
-      responses: { "200": { description: Levels }, "400": { $ref: "#/components/responses/Error" } }
+      responses: { "201": { description: Kind }, "400": { $ref: "#/components/responses/Error" } }
   /clearance/grants:
     post:
       summary: Give a level (admin). The admin role cannot be given or limited.
