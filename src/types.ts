@@ -209,8 +209,11 @@ export interface OrgUnit {
   openingHours?: string;
   links?: ResourceLink[];
   documents?: DocumentPage[];
-  /** Clearance needed to see inside it (site, department or project). Admins always can. */
-  requiredLevelId?: string;
+  /**
+   * Clearance needed to see inside it (site, department or project), at most one level of each kind.
+   * Holding any one of them is enough. Admins always can.
+   */
+  requiredLevelIds?: string[];
   /** Set when the reader lacks it: only name, place and parent are then given. */
   restricted?: boolean;
 }

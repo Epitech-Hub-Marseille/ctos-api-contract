@@ -4,16 +4,18 @@
 Access to what ctZNOS knows should depend on a clearance, given by ctOS group, intersite, per site and per department.
 
 ## Decision
-- There are several kinds of clearance, each with its own ranked levels (code, name, colour), added empty or from a preset. Ranks only compare within a kind: a requirement names one level, and only grants of its kind meet it.
+- There are several kinds of clearance, each with its own ranked levels (code, name, colour), added empty or from a preset. Ranks only compare within a kind: a required level is met only by grants of its kind.
 - Levels stored before kinds existed are moved to a kind called General.
 - A grant gives a level to a ctOS group (viewer, operator), to the people of a site, to a department or to one person, for every site or for one.
-- A site, department or project may require a level. A site's requirement covers its window, building plans, racks and network.
+- A site, department or project may require levels, at most one of each kind. Meeting any one of them opens it. A site's requirement covers its window, building plans, racks and network.
 - A user's clearance is the highest of their group's grants and of the grants reaching the ctZNOS profile with their address. Something without a site, a project, counts intersite grants only.
 - Admins see everything. No grant can be made to or against the admin group.
 - The server enforces it. Locked units are returned without their contents.
-- A level in use cannot be deleted, and a requirement naming an unknown level locks.
+- A level in use cannot be deleted, and a requirement naming only unknown levels locks.
+- A single requirement stored before several were possible is turned into a list when the server starts.
 
 ## Alternatives rejected
+- Requiring all the listed levels: kinds describe separate roles, such as hub staff and campus staff, and few people hold several. It could become an option per unit if something needs it.
 - Hiding in the console only: the data would still be fetched.
 - Deny rules: with grants only, the answer to "why can they see this" is always one grant.
 
