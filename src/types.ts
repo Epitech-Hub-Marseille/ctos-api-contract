@@ -211,12 +211,17 @@ export interface OrgUnit {
   documents?: DocumentPage[];
   /**
    * Clearance needed to see inside it (site, department or project), at most one level of each kind.
-   * Holding any one of them is enough. Admins always can.
+   * requiredLevelMatch says whether one of them or all of them are needed. Admins always can.
    */
   requiredLevelIds?: string[];
+  /** Absent means "any". */
+  requiredLevelMatch?: ClearanceMatch;
   /** Set when the reader lacks it: only name, place and parent are then given. */
   restricted?: boolean;
 }
+
+/** "any": one of the required levels is enough. "all": each of them is needed. */
+export type ClearanceMatch = "any" | "all";
 
 export type OrgUnitRequest = Omit<OrgUnit, "id" | "restricted">;
 
