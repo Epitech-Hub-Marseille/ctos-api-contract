@@ -70,31 +70,74 @@ export interface SoundUpload {
 /** A label on an enrolled person. It grants no right in the console. */
 export type PersonRole = "admin" | "operator" | "normal";
 
-/** Someone who consented, or is being asked, to be recognised by devices. */
-export interface Person {
-  id: string;
+/** One extra line on a profile, for example { label: "Badge", value: "A-1042" }. */
+export interface PersonDetail {
+  label: string;
+  value: string;
+}
+
+/** What an admin writes about a person. */
+export interface PersonProfile {
   name: string;
+  /** Ties the profile to the account that signs in with this address. Unique. */
+  email: string;
+  /** A label. Replaced by the role of the linked account when there is one. */
   role: PersonRole;
-  /** pending until the person accepted on a device. */
-  status: "pending" | "enrolled";
+  title?: string;
+  departments: string[];
+  projects: string[];
+  /** Systems the person is tied to, free names. */
+  systems: string[];
+  details: PersonDetail[];
+}
+
+/** What ctOS learned about this address the last time it signed in. */
+export interface LinkedAccount {
+  provider: AuthProviderId;
+  username: string;
+  role: Role;
+  /** Labels of the authorized groups the account belongs to. */
+  groups: string[];
+  lastSeenAt: string;
+}
+
+/** A ctZNOS profile, with or without a face devices recognise. */
+export interface Person extends Omit<PersonProfile, "email"> {
+  id: string;
+  /** Missing on profiles made before an address was required. */
+  email?: string;
+  /** profile: no face is held. pending: a device is asking for consent. enrolled: the face is learned. */
+  status: "profile" | "pending" | "enrolled";
   createdBy: string;
   createdAt: string;
+  /** When the device was last asked to collect consent. */
+  askedAt?: string;
   consentedAt?: string;
-  /** Everything about the person is deleted at this time. */
+  /** The face and everything taken with it are deleted at this time. */
   expiresAt?: string;
   /** Devices that learned the face. */
   deviceIds: string[];
-  /** JPEG, base64. */
+  /** JPEG, base64. Only held while the person consents. */
   photo?: string;
   /** Set when the server recognises faces: whether it has signatures of this person. */
   hasServerFace?: boolean;
+  account?: LinkedAccount;
 }
 
-export interface PersonRequest {
-  name: string;
-  role: PersonRole;
-  /** The device the person stands in front of. */
-  deviceId: string;
+export type PersonRequest = PersonProfile;
+
+export type AlertSeverity = "info" | "warning" | "critical";
+
+/** robot: a device did or lost something. override: someone took over a system. people: about enrolled persons. */
+export type AlertCategory = "robot" | "override" | "people";
+
+export interface Alert {
+  id: string;
+  at: string;
+  severity: AlertSeverity;
+  category: AlertCategory;
+  text: string;
+  deviceId?: string;
 }
 
 /** SIP account of a device, as the console reads it back. The password is write only. */
@@ -244,6 +287,10 @@ export type ServerMessage =
   | { type: "video.frame"; deviceId: string; at: string; data: string; key?: boolean }
   /** What the microphone of a watched device hears, base64 PCM. Dropped when the console is slow. */
   | { type: "audio.frame"; deviceId: string; data: string }
+  /** Who the server recognised in the last picture of a device. For operators and admins subscribed to it. */
+  | { type: "people.seen"; deviceId: string; at: string; personIds: string[]; unknown: number }
+  /** Something worth a look, as it happens. Alerts about people are not sent to viewers. */
+  | { type: "alert"; alert: Alert }
   /** How an enrolment ended, for operators and admins subscribed to the device. */
   | { type: "people.update"; deviceId: string; personId: string; outcome: "accepted" | "declined" | "failed"; message?: string };
 

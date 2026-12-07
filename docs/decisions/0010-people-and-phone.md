@@ -4,6 +4,8 @@
 Devices should recognise consenting people, and be callable on a company PBX.
 
 ## Decision
+Profiles that exist without a face, and what is deleted when, changed with decision 0013.
+
 - A person is added by an admin and exists as pending until they accept on a device screen. The device takes the face itself, the console cannot upload one.
 - The server keeps name, role, a small photo, the devices that learned the face, consent date and an expiry 12 months later. The face template stays on the device, and since decision 0012 a server that recognises keeps its own.
 - `people.sync` carries the full list a device may keep. Removal, expiry and revocation need no other message, and a device that was offline catches up.

@@ -421,55 +421,69 @@ paths:
         "503": { $ref: "#/components/responses/Error" }
   /people:
     get:
-      summary: People who consented to be recognised, and pending requests (operator or admin)
+      summary: ctZNOS profiles (operator)
       responses:
         "200":
-          description: People
+          description: Profiles
           content:
             application/json:
               schema: { type: array, items: { $ref: "#/components/schemas/Person" } }
-        "403": { $ref: "#/components/responses/Error" }
     post:
-      summary: Add a person and ask for their consent on a device (admin)
+      summary: Create a profile, without a face (admin)
       requestBody:
         required: true
         content:
           application/json:
-            schema:
-              type: object
-              required: [name, role, deviceId]
-              properties:
-                name: { type: string, maxLength: 64 }
-                role: { enum: [admin, operator, normal] }
-                deviceId: { type: string }
+            schema: { $ref: "#/components/schemas/PersonProfile" }
       responses:
-        "201":
-          description: Asked on the device
-          content:
-            application/json:
-              schema: { $ref: "#/components/schemas/Person" }
+        "201": { description: Created }
         "400": { $ref: "#/components/responses/Error" }
-        "409": { $ref: "#/components/responses/Error" }
+  /people/{personId}:
+    parameters:
+      - { name: personId, in: path, required: true, schema: { type: string } }
+    put:
+      summary: Replace the written part of a profile (admin)
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: "#/components/schemas/PersonProfile" }
+      responses:
+        "200": { description: Updated }
+        "400": { $ref: "#/components/responses/Error" }
+    delete:
+      summary: Delete a profile and its face everywhere (admin)
+      responses:
+        "204": { description: Deleted }
   /people/{personId}/enrol:
     post:
-      summary: Ask an existing person again, on this or another device (admin)
-      parameters: [{ name: personId, in: path, required: true, schema: { type: string } }]
+      summary: Ask for consent on a device (admin)
+      parameters:
+        - { name: personId, in: path, required: true, schema: { type: string } }
       requestBody:
         required: true
         content:
           application/json:
             schema: { type: object, required: [deviceId], properties: { deviceId: { type: string } } }
       responses:
-        "202": { description: Asked on the device }
-        "404": { $ref: "#/components/responses/Error" }
+        "202": { description: The device is asking }
         "409": { $ref: "#/components/responses/Error" }
-  /people/{personId}:
+  /people/{personId}/face:
     delete:
-      summary: Delete a person here and on every device (admin)
-      parameters: [{ name: personId, in: path, required: true, schema: { type: string } }]
+      summary: Remove the face from the server and every device, keeping the profile (admin)
+      parameters:
+        - { name: personId, in: path, required: true, schema: { type: string } }
       responses:
-        "204": { description: Deleted, offline devices forget the face when they reconnect }
-        "404": { $ref: "#/components/responses/Error" }
+        "204": { description: Removed }
+  /alerts:
+    get:
+      summary: Latest alerts, newest first. Viewers do not get the ones about people.
+      responses:
+        "200":
+          description: Alerts
+          content:
+            application/json:
+              schema: { type: array, items: { type: object } }
   /devices/{deviceId}/phone:
     parameters: [{ $ref: "#/components/parameters/deviceId" }]
     get:
@@ -706,20 +720,31 @@ components:
             sampleRate: { const: 16000 }
             maxClipSeconds: { type: integer }
             announcements: { type: boolean }
-    Person:
+    PersonProfile:
       type: object
-      required: [id, name, role, status, createdBy, createdAt, deviceIds]
+      required: [name, email, role, departments, projects, systems, details]
       properties:
-        id: { type: string }
-        name: { type: string }
-        role: { enum: [admin, operator, normal] }
-        status: { enum: [pending, enrolled] }
-        createdBy: { type: string }
-        createdAt: { type: string, format: date-time }
-        consentedAt: { type: string, format: date-time }
-        expiresAt: { type: string, format: date-time }
-        deviceIds: { type: array, items: { type: string } }
-        photo: { type: string, format: byte }
+        name: { type: string, maxLength: 64 }
+        email: { type: string, format: email }
+        role: { type: string, enum: [admin, operator, normal] }
+        title: { type: string, maxLength: 80 }
+        departments: { type: array, items: { type: string, maxLength: 48 } }
+        projects: { type: array, items: { type: string, maxLength: 48 } }
+        systems: { type: array, items: { type: string, maxLength: 48 } }
+        details:
+          type: array
+          items: { type: object, properties: { label: { type: string }, value: { type: string } } }
+    Person:
+      allOf:
+        - { $ref: "#/components/schemas/PersonProfile" }
+        - type: object
+          properties:
+            id: { type: string }
+            status: { type: string, enum: [profile, pending, enrolled] }
+            deviceIds: { type: array, items: { type: string } }
+            photo: { type: string }
+            expiresAt: { type: string, format: date-time }
+            account: { type: object }
     PhoneSettings:
       type: object
       required: [server, port, username, answerAfterSeconds]
