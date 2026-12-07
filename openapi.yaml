@@ -819,13 +819,19 @@ components:
             announcements: { type: boolean }
     PersonProfile:
       type: object
-      required: [name, email, role, departments, projects, systems, details]
+      required: [name, email, role, departmentIds, projects, systems, details, links]
       properties:
         name: { type: string, maxLength: 64 }
         email: { type: string, format: email }
         role: { type: string, enum: [admin, operator, normal] }
         title: { type: string, maxLength: 80 }
-        departments: { type: array, items: { type: string, maxLength: 48 } }
+        departmentIds: { type: array, items: { type: string } }
+        phone: { type: string }
+        managerId: { type: string }
+        startDate: { type: string, format: date }
+        endDate: { type: string, format: date }
+        notes: { type: string }
+        links: { type: array, items: { type: object } }
         projects: { type: array, items: { type: string, maxLength: 48 } }
         systems: { type: array, items: { type: string, maxLength: 48 } }
         details:

@@ -70,6 +70,18 @@ export interface SoundUpload {
 /** A label on an enrolled person. It grants no right in the console. */
 export type PersonRole = "admin" | "operator" | "normal";
 
+/** Where something is kept: a web address, a share or a cabinet. Only http and https are opened as links. */
+export interface ResourceLink {
+  label: string;
+  url: string;
+}
+
+/** A page of documentation, plain text. */
+export interface DocumentPage {
+  title: string;
+  body: string;
+}
+
 /** One extra line on a profile, for example { label: "Badge", value: "A-1042" }. */
 export interface PersonDetail {
   label: string;
@@ -84,7 +96,17 @@ export interface PersonProfile {
   /** A label. Replaced by the role of the linked account when there is one. */
   role: PersonRole;
   title?: string;
-  departments: string[];
+  phone?: string;
+  /** Id of the profile of who they report to. */
+  managerId?: string;
+  /** Calendar dates, "2026-09-01". */
+  startDate?: string;
+  endDate?: string;
+  /** Written by admins. The person can read it. */
+  notes?: string;
+  links: ResourceLink[];
+  /** Ids of department units. Two departments may share a name on different sites. */
+  departmentIds: string[];
   projects: string[];
   /** Systems the person is tied to, free names. */
   systems: string[];
@@ -104,6 +126,9 @@ export interface LinkedAccount {
 /** A ctZNOS profile, with or without a face devices recognise. */
 export interface Person extends Omit<PersonProfile, "email"> {
   id: string;
+  /** The names of departmentIds, with the site added when the name alone is ambiguous. */
+  departments: string[];
+  managerName?: string;
   /** Missing on profiles made before an address was required. */
   email?: string;
   /** profile: no face is held. pending: a device is asking for consent. enrolled: the face is learned. */
@@ -157,18 +182,29 @@ export interface MyProfile {
   requests: ProfileRequest[];
 }
 
-/** Regions hold sites (or branches), sites hold departments. */
-export type OrgUnitKind = "region" | "site" | "department";
+/** Regions hold sites (or branches), sites hold departments. Projects stand on their own. */
+export type OrgUnitKind = "region" | "site" | "department" | "project";
 
 export interface OrgUnit {
   id: string;
   kind: OrgUnitKind;
-  /** Unique among units of the same kind. A department is tied to profiles by this name. */
+  /** Unique among units of the same kind, a department only within its site. Projects are tied to profiles by name. */
   name: string;
   /** The region of a site, or the site of a department. */
   parentId?: string;
-  /** Street address of a site. */
+  description?: string;
+  /** Location and contact of a site. */
   address?: string;
+  city?: string;
+  postalCode?: string;
+  country?: string;
+  latitude?: number;
+  longitude?: number;
+  phone?: string;
+  email?: string;
+  openingHours?: string;
+  links?: ResourceLink[];
+  documents?: DocumentPage[];
 }
 
 export type OrgUnitRequest = Omit<OrgUnit, "id">;
@@ -188,6 +224,9 @@ export interface Asset {
   /** IP or host name. */
   address?: string;
   notes?: string;
+  /** Product name, for example "Switch Pro 24 PoE". */
+  model?: string;
+  ports?: Port[];
   /** The ctOS device it is, to show its live state. */
   deviceId?: string;
   planId?: string;
@@ -203,14 +242,30 @@ export interface Asset {
   netY?: number;
 }
 
-export type LinkMedium = "copper" | "fiber" | "wireless";
+export type LinkMedium = "copper" | "fiber" | "dac" | "wireless" | "console" | "proprietary";
+
+export type PortType =
+  | "console" | "ethernet" | "fast_ethernet" | "gbe" | "gbe_2_5" | "gbe_5" | "gbe_10"
+  | "sfp" | "sfp_plus" | "sfp28" | "qsfp_plus" | "qsfp28" | "usb" | "proprietary";
+
+export interface Port {
+  id: string;
+  /** Designation, for example "GigabitEthernet0/1". */
+  name: string;
+  type: PortType;
+  /** For example "WAN", a VLAN or what is behind it. */
+  role?: string;
+}
 
 export interface AssetLink {
   id: string;
   from: string;
   to: string;
   medium: LinkMedium;
-  /** For example a port or a VLAN. */
+  /** Which port of each end, when the equipment has ports recorded. A port takes one connection. */
+  fromPort?: string;
+  toPort?: string;
+  /** For example a VLAN. */
   label?: string;
 }
 
