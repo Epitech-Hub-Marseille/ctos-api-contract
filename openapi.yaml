@@ -475,6 +475,54 @@ paths:
         - { name: personId, in: path, required: true, schema: { type: string } }
       responses:
         "204": { description: Removed }
+  /me/profile:
+    get:
+      summary: The ctZNOS profile tied to the signed-in address, with the user's own requests
+      responses:
+        "200": { description: "profile is null when no profile has this address" }
+  /me/profile/face:
+    delete:
+      summary: Withdraw one's own face from the server and every device, at once
+      responses:
+        "204": { description: Removed }
+        "404": { $ref: "#/components/responses/Error" }
+  /me/profile/requests:
+    post:
+      summary: Ask for face recognition or for the deletion of one's own profile
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { type: object, required: [kind], properties: { kind: { type: string, enum: [recognition, deletion] } } }
+      responses:
+        "201": { description: Recorded }
+        "400": { $ref: "#/components/responses/Error" }
+  /me/profile/requests/{requestId}:
+    delete:
+      summary: Take back one's own open request
+      parameters:
+        - { name: requestId, in: path, required: true, schema: { type: string } }
+      responses:
+        "204": { description: Cancelled }
+  /profile-requests:
+    get:
+      summary: Every request and deletion, newest first (admin)
+      responses:
+        "200": { description: Record }
+  /profile-requests/{requestId}/accept:
+    post:
+      summary: Carry out a deletion request (admin)
+      parameters:
+        - { name: requestId, in: path, required: true, schema: { type: string } }
+      responses:
+        "204": { description: Profile deleted }
+  /profile-requests/{requestId}/decline:
+    post:
+      summary: Refuse a request (admin)
+      parameters:
+        - { name: requestId, in: path, required: true, schema: { type: string } }
+      responses:
+        "204": { description: Declined }
   /alerts:
     get:
       summary: Latest alerts, newest first. Viewers do not get the ones about people.

@@ -126,6 +126,37 @@ export interface Person extends Omit<PersonProfile, "email"> {
 
 export type PersonRequest = PersonProfile;
 
+/**
+ * recognition: the person asks for face recognition. deletion: the person asks for their profile to be
+ * deleted, or an admin deleted it. face_removed: the person withdrew their face themselves.
+ */
+export type ProfileRequestKind = "recognition" | "deletion" | "face_removed";
+
+/** open waits for an admin. The others are history. */
+export type ProfileRequestStatus = "open" | "done" | "declined" | "cancelled";
+
+/** One line of the record of what people asked about their profile, kept after the profile is gone. */
+export interface ProfileRequest {
+  id: string;
+  kind: ProfileRequestKind;
+  status: ProfileRequestStatus;
+  personId: string;
+  personName: string;
+  /** An admin's account name, or "themselves". */
+  requestedBy: string;
+  requestedAt: string;
+  handledBy?: string;
+  handledAt?: string;
+}
+
+/** What a signed-in user sees about themselves. */
+export interface MyProfile {
+  /** Null when no profile has their address. */
+  profile: Person | null;
+  /** Newest first. */
+  requests: ProfileRequest[];
+}
+
 export type AlertSeverity = "info" | "warning" | "critical";
 
 /** robot: a device did or lost something. override: someone took over a system. people: about enrolled persons. */
@@ -307,6 +338,8 @@ export interface AuthProvider {
 
 export interface SessionUser {
   username: string;
+  /** Ties the user to the ctZNOS profile with this address. Absent for accounts that have none. */
+  email?: string;
   displayName: string;
   role: Role;
   provider: AuthProviderId;
