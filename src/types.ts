@@ -216,9 +216,12 @@ export interface OrgUnit {
   requiredLevelIds?: string[];
   /** Absent means "any". */
   requiredLevelMatch?: ClearanceMatch;
-  /** Set when the reader lacks it: only name, place and parent are then given. */
+  /** Set when the reader lacks it: only kind and parent are then given, and the name is RESTRICTED_NAME. */
   restricted?: boolean;
 }
+
+/** Stands for the name of anything the reader's clearance does not open. */
+export const RESTRICTED_NAME = "Restricted";
 
 /** "any": one of the required levels is enough. "all": each of them is needed. */
 export type ClearanceMatch = "any" | "all";

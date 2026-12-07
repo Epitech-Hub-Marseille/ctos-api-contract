@@ -10,7 +10,7 @@ Access to what ctZNOS knows should depend on a clearance, given by ctOS group, i
 - A site, department or project may require levels, at most one of each kind. Each unit says whether meeting any one of them opens it (the default) or whether all of them are needed. A site's requirement covers its window, building plans, racks and network.
 - A user's clearance is the highest of their group's grants and of the grants reaching the ctZNOS profile with their address. Something without a site, a project, counts intersite grants only.
 - Admins see everything. No grant can be made to or against the admin group.
-- The server enforces it. Locked units are returned without their contents.
+- The server enforces it. Locked units are returned without their contents or their name, which reads Restricted, and the same word replaces the name where profiles repeat it (departments, projects, per site clearance).
 - A level in use cannot be deleted, and a requirement naming only unknown levels locks.
 - A single requirement stored before several were possible is turned into a list when the server starts.
 
@@ -21,6 +21,6 @@ Access to what ctZNOS knows should depend on a clearance, given by ctOS group, i
 
 ## Trade-offs
 - Clearance narrows what a role allows and never widens it: a viewer with a high level still cannot open ctZNOS.
-- Profiles, robots, alerts and the node graph's names are not restricted.
+- Profiles, robots and alerts are not restricted. A department of a locked site keeps its own name unless it has a requirement of its own. A person still sees the real names on their own profile, as the GDPR gives them that right.
 - Department and person grants rest on the address match of decision 0014.
 - The preset names are borrowed from known classification schemes. Using them here confers no accreditation.
