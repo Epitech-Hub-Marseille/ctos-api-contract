@@ -210,12 +210,15 @@ export interface OrgUnit {
   links?: ResourceLink[];
   documents?: DocumentPage[];
   /**
-   * Clearance needed to see inside it (site, department or project), at most one level of each kind.
+   * Clearance needed to see inside it, at most one level of each kind. Without any, the unit takes
+   * what the one above asks for (see requirementOf).
    * requiredLevelMatch says whether one of them or all of them are needed. Admins always can.
    */
   requiredLevelIds?: string[];
   /** Absent means "any". */
   requiredLevelMatch?: ClearanceMatch;
+  /** Opens this unit and those below it although a unit above asks for clearance. */
+  isOpenToAll?: boolean;
   /** Set when the reader lacks it: only kind and parent are then given, and the name is RESTRICTED_NAME. */
   restricted?: boolean;
 }

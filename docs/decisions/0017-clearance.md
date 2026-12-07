@@ -7,7 +7,8 @@ Access to what ctZNOS knows should depend on a clearance, given by ctOS group, i
 - There are several kinds of clearance, each with its own ranked levels (code, name, colour), added empty or from a preset. Ranks only compare within a kind: a required level is met only by grants of its kind.
 - Levels stored before kinds existed are moved to a kind called General.
 - A grant gives a level to a ctOS group (viewer, operator), to the people of a site, to a department or to one person, for every site or for one.
-- A site, department or project may require levels, at most one of each kind. Each unit says whether meeting any one of them opens it (the default) or whether all of them are needed. A site's requirement covers its window, building plans, racks and network.
+- A region, site or department passes its requirement down to everything below it. A unit below overrides it with levels of its own, or by being opened to everyone; the nearest one wins.
+- A region, site, department or project may require levels, at most one of each kind. Each unit says whether meeting any one of them opens it (the default) or whether all of them are needed. A site's requirement covers its window, building plans, racks and network.
 - A user's clearance is the highest of their group's grants and of the grants reaching the ctZNOS profile with their address. Something without a site, a project, counts intersite grants only.
 - Admins see everything. No grant can be made to or against the admin group.
 - The server enforces it. Locked units are returned without their contents or their name, which reads Restricted, and the same word replaces the name where profiles repeat it (departments, projects, per site clearance).
@@ -21,6 +22,6 @@ Access to what ctZNOS knows should depend on a clearance, given by ctOS group, i
 
 ## Trade-offs
 - Clearance narrows what a role allows and never widens it: a viewer with a high level still cannot open ctZNOS.
-- Profiles, robots and alerts are not restricted. A department of a locked site keeps its own name unless it has a requirement of its own. A person still sees the real names on their own profile, as the GDPR gives them that right.
+- Profiles, robots and alerts are not restricted. A region, like a project, has no site and counts intersite grants only, so someone cleared for one site may open it while the region above stays locked. Deleting a unit leaves those below without a parent, which also ends what they inherited from it. A person still sees the real names on their own profile, as the GDPR gives them that right.
 - Department and person grants rest on the address match of decision 0014.
 - The preset names are borrowed from known classification schemes. Using them here confers no accreditation.
