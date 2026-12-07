@@ -22,6 +22,6 @@ Access to what ctZNOS knows should depend on a clearance, given by ctOS group, i
 
 ## Trade-offs
 - Clearance narrows what a role allows and never widens it: a viewer with a high level still cannot open ctZNOS.
-- Profiles, robots and alerts are not restricted. A region, like a project, has no site and counts intersite grants only, so someone cleared for one site may open it while the region above stays locked. Deleting a unit leaves those below without a parent, which also ends what they inherited from it. A person still sees the real names on their own profile, as the GDPR gives them that right.
+- A person whose departments are all locked to the reader is returned as an anonymous Restricted entry; one department the reader may open is enough to show them. People without a department are shown, and everyone sees themselves. Robots and alerts are not restricted, so an alert or what a robot draws or says can still name such a person. A region, like a project, has no site and counts intersite grants only, so someone cleared for one site may open it while the region above stays locked. Deleting a unit leaves those below without a parent, which also ends what they inherited from it. A person still sees the real names on their own profile, as the GDPR gives them that right.
 - Department and person grants rest on the address match of decision 0014.
 - The preset names are borrowed from known classification schemes. Using them here confers no accreditation.

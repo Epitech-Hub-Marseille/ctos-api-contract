@@ -133,6 +133,8 @@ export interface Person extends Omit<PersonProfile, "email"> {
   clearances?: PersonClearance[];
   /** True when the linked account is a ctOS admin, who sees everything. */
   isAdminAccount?: boolean;
+  /** Set when the reader may not know who this is: only the id and departmentIds are then real. */
+  restricted?: boolean;
   /** Missing on profiles made before an address was required. */
   email?: string;
   /** profile: no face is held. pending: a device is asking for consent. enrolled: the face is learned. */
