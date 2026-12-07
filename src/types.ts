@@ -129,6 +129,10 @@ export interface Person extends Omit<PersonProfile, "email"> {
   /** The names of departmentIds, with the site added when the name alone is ambiguous. */
   departments: string[];
   managerName?: string;
+  /** Intersite first, then the sites where it is higher. Absent without any. */
+  clearances?: PersonClearance[];
+  /** True when the linked account is a ctOS admin, who sees everything. */
+  isAdminAccount?: boolean;
   /** Missing on profiles made before an address was required. */
   email?: string;
   /** profile: no face is held. pending: a device is asking for consent. enrolled: the face is learned. */
@@ -205,9 +209,13 @@ export interface OrgUnit {
   openingHours?: string;
   links?: ResourceLink[];
   documents?: DocumentPage[];
+  /** Clearance needed to see inside it (site, department or project). Admins always can. */
+  requiredLevelId?: string;
+  /** Set when the reader lacks it: only name, place and parent are then given. */
+  restricted?: boolean;
 }
 
-export type OrgUnitRequest = Omit<OrgUnit, "id">;
+export type OrgUnitRequest = Omit<OrgUnit, "id" | "restricted">;
 
 export type AssetKind =
   | "rack" | "server" | "switch" | "router" | "firewall" | "access_point" | "patch_panel" | "ups"
@@ -301,6 +309,56 @@ export interface FloorPlanRequest {
   name: string;
   /** A PNG or JPEG, base64. Without it the plan is an empty grid. */
   image?: string;
+}
+
+/** One step of the clearance scale. A higher rank also gives what every lower one gives. */
+export interface ClearanceLevel {
+  id: string;
+  /** Short mark, for example "C", "3" or "NS". */
+  code: string;
+  name: string;
+  /** "#rrggbb" */
+  color: string;
+  rank: number;
+}
+
+export type ClearanceLevelRequest = Omit<ClearanceLevel, "id">;
+
+/** Who a level is given to. role is a ctOS group, site means the people of its departments. */
+export type ClearanceSubject = "role" | "site" | "department" | "person";
+
+export interface ClearanceGrant {
+  id: string;
+  levelId: string;
+  subject: ClearanceSubject;
+  /** "viewer" or "operator" for a role, otherwise the id of the site, department or person. Admins need no grant. */
+  subjectId: string;
+  /** Where it counts: one site, or every site (intersite) when left out. */
+  siteId?: string;
+}
+
+export type ClearanceGrantRequest = Omit<ClearanceGrant, "id">;
+
+export interface ClearancePreset {
+  id: string;
+  name: string;
+  levels: ClearanceLevelRequest[];
+}
+
+export interface ClearanceScheme {
+  levels: ClearanceLevel[];
+  grants: ClearanceGrant[];
+  presets: ClearancePreset[];
+}
+
+/** What a person is cleared to, somewhere. */
+export interface PersonClearance {
+  /** Absent for intersite. */
+  site?: string;
+  code: string;
+  name: string;
+  color: string;
+  rank: number;
 }
 
 export type AlertSeverity = "info" | "warning" | "critical";

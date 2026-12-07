@@ -1,0 +1,23 @@
+# 0017 Clearance levels
+
+## Context
+Access to what ctZNOS knows should depend on a clearance, given by ctOS group, intersite, per site and per department.
+
+## Decision
+- Admins define ranked levels (code, name, colour) or take a preset. A higher rank includes the lower ones.
+- A grant gives a level to a ctOS group (viewer, operator), to the people of a site, to a department or to one person, for every site or for one.
+- A site, department or project may require a level. A site's requirement covers its window, building plans, racks and network.
+- A user's clearance is the highest of their group's grants and of the grants reaching the ctZNOS profile with their address. Something without a site, a project, counts intersite grants only.
+- Admins see everything. No grant can be made to or against the admin group.
+- The server enforces it. Locked units are returned without their contents.
+- A level in use cannot be deleted, and a requirement naming an unknown level locks.
+
+## Alternatives rejected
+- Hiding in the console only: the data would still be fetched.
+- Deny rules: with grants only, the answer to "why can they see this" is always one grant.
+
+## Trade-offs
+- Clearance narrows what a role allows and never widens it: a viewer with a high level still cannot open ctZNOS.
+- Profiles, robots, alerts and the node graph's names are not restricted.
+- Department and person grants rest on the address match of decision 0014.
+- The preset names are borrowed from known classification schemes. Using them here confers no accreditation.

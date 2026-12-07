@@ -572,6 +572,39 @@ paths:
       parameters:
         - { name: planId, in: path, required: true, schema: { type: string } }
       responses: { "200": { description: Image }, "404": { $ref: "#/components/responses/Error" } }
+  /clearance:
+    get:
+      summary: Levels, grants and presets (operator)
+      responses: { "200": { description: Scheme } }
+  /clearance/levels:
+    post:
+      summary: Add a level (admin)
+      responses: { "201": { description: Created }, "400": { $ref: "#/components/responses/Error" } }
+  /clearance/levels/{levelId}:
+    parameters:
+      - { name: levelId, in: path, required: true, schema: { type: string } }
+    put:
+      summary: Change a level (admin)
+      responses: { "200": { description: Updated } }
+    delete:
+      summary: Delete a level nothing uses (admin)
+      responses: { "204": { description: Deleted }, "400": { $ref: "#/components/responses/Error" } }
+  /clearance/presets/{presetId}:
+    post:
+      summary: Replace the scale with a preset, while no level is in use (admin)
+      parameters:
+        - { name: presetId, in: path, required: true, schema: { type: string } }
+      responses: { "200": { description: Levels }, "400": { $ref: "#/components/responses/Error" } }
+  /clearance/grants:
+    post:
+      summary: Give a level (admin). The admin role cannot be given or limited.
+      responses: { "201": { description: Created }, "400": { $ref: "#/components/responses/Error" } }
+  /clearance/grants/{grantId}:
+    delete:
+      summary: Take a grant back (admin)
+      parameters:
+        - { name: grantId, in: path, required: true, schema: { type: string } }
+      responses: { "204": { description: Deleted } }
   /alerts:
     get:
       summary: Latest alerts, newest first. Viewers do not get the ones about people.
