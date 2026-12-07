@@ -157,6 +157,97 @@ export interface MyProfile {
   requests: ProfileRequest[];
 }
 
+/** Regions hold sites (or branches), sites hold departments. */
+export type OrgUnitKind = "region" | "site" | "department";
+
+export interface OrgUnit {
+  id: string;
+  kind: OrgUnitKind;
+  /** Unique among units of the same kind. A department is tied to profiles by this name. */
+  name: string;
+  /** The region of a site, or the site of a department. */
+  parentId?: string;
+  /** Street address of a site. */
+  address?: string;
+}
+
+export type OrgUnitRequest = Omit<OrgUnit, "id">;
+
+export type AssetKind =
+  | "rack" | "server" | "switch" | "router" | "firewall" | "access_point" | "patch_panel" | "ups"
+  | "workstation" | "camera" | "door" | "robot" | "other";
+
+/**
+ * One piece of equipment of a site. The same entry shows on a building plan (planId, x, y), in a server
+ * rack (rackId, unit, units) and on the network map (netX, netY).
+ */
+export interface Asset {
+  id: string;
+  kind: AssetKind;
+  name: string;
+  /** IP or host name. */
+  address?: string;
+  notes?: string;
+  /** The ctOS device it is, to show its live state. */
+  deviceId?: string;
+  planId?: string;
+  /** Place on the plan, as shares of its width and height. */
+  x?: number;
+  y?: number;
+  rackId?: string;
+  /** Lowest rack unit it occupies, counted from 1 at the bottom. */
+  unit?: number;
+  /** Height in rack units. For a rack, how many it has. */
+  units?: number;
+  netX?: number;
+  netY?: number;
+}
+
+export type LinkMedium = "copper" | "fiber" | "wireless";
+
+export interface AssetLink {
+  id: string;
+  from: string;
+  to: string;
+  medium: LinkMedium;
+  /** For example a port or a VLAN. */
+  label?: string;
+}
+
+/** A rectangle drawn on a plan, as shares of its width and height. */
+export interface PlanZone {
+  id: string;
+  planId: string;
+  name: string;
+  line: "dashed" | "dotted";
+  x: number;
+  y: number;
+  width: number;
+  height: number;
+}
+
+export interface SiteInfrastructure {
+  siteId: string;
+  /** Grows with every save. A save made from an older one is refused. */
+  version: number;
+  assets: Asset[];
+  links: AssetLink[];
+  zones: PlanZone[];
+}
+
+export interface FloorPlan {
+  id: string;
+  siteId: string;
+  name: string;
+  hasImage: boolean;
+}
+
+export interface FloorPlanRequest {
+  name: string;
+  /** A PNG or JPEG, base64. Without it the plan is an empty grid. */
+  image?: string;
+}
+
 export type AlertSeverity = "info" | "warning" | "critical";
 
 /** robot: a device did or lost something. override: someone took over a system. people: about enrolled persons. */
@@ -320,6 +411,8 @@ export type ServerMessage =
   | { type: "audio.frame"; deviceId: string; data: string }
   /** Who the server recognised in the last picture of a device. For operators and admins subscribed to it. */
   | { type: "people.seen"; deviceId: string; at: string; personIds: string[]; unknown: number }
+  /** The organisation, a plan or the infrastructure of a site changed. For operators and admins. */
+  | { type: "znos.changed"; siteId?: string }
   /** Something worth a look, as it happens. Alerts about people are not sent to viewers. */
   | { type: "alert"; alert: Alert }
   /** How an enrolment ended, for operators and admins subscribed to the device. */

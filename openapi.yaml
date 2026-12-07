@@ -523,6 +523,55 @@ paths:
         - { name: requestId, in: path, required: true, schema: { type: string } }
       responses:
         "204": { description: Declined }
+  /org/units:
+    get:
+      summary: Regions, sites and departments (operator)
+      responses: { "200": { description: Units } }
+    post:
+      summary: Create one (admin)
+      responses: { "201": { description: Created }, "400": { $ref: "#/components/responses/Error" } }
+  /org/units/{unitId}:
+    parameters:
+      - { name: unitId, in: path, required: true, schema: { type: string } }
+    put:
+      summary: Rename or move (admin). Renaming a department renames it on profiles.
+      responses: { "200": { description: Updated }, "400": { $ref: "#/components/responses/Error" } }
+    delete:
+      summary: Delete (admin). A site takes its plans and infrastructure with it.
+      responses: { "204": { description: Deleted } }
+  /sites/{siteId}/infrastructure:
+    parameters:
+      - { name: siteId, in: path, required: true, schema: { type: string } }
+    get:
+      summary: Equipment, links and plan zones of a site (operator)
+      responses: { "200": { description: Infrastructure } }
+    put:
+      summary: Replace it (admin). The version must be the one read.
+      responses:
+        "200": { description: Saved }
+        "400": { $ref: "#/components/responses/Error" }
+        "409": { $ref: "#/components/responses/Error" }
+  /sites/{siteId}/plans:
+    parameters:
+      - { name: siteId, in: path, required: true, schema: { type: string } }
+    get:
+      summary: Building plans of a site, without images (operator)
+      responses: { "200": { description: Plans } }
+    post:
+      summary: Add a plan with an optional PNG or JPEG (admin)
+      responses: { "201": { description: Created }, "413": { $ref: "#/components/responses/Error" } }
+  /plans/{planId}:
+    parameters:
+      - { name: planId, in: path, required: true, schema: { type: string } }
+    delete:
+      summary: Delete a plan, taking what was placed off it (admin)
+      responses: { "204": { description: Deleted } }
+  /plans/{planId}/image:
+    get:
+      summary: The picture of a plan, base64 (operator)
+      parameters:
+        - { name: planId, in: path, required: true, schema: { type: string } }
+      responses: { "200": { description: Image }, "404": { $ref: "#/components/responses/Error" } }
   /alerts:
     get:
       summary: Latest alerts, newest first. Viewers do not get the ones about people.
