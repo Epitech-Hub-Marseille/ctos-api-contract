@@ -143,6 +143,8 @@ export interface Person extends Omit<PersonProfile, "email"> {
   createdAt: string;
   /** The person allowed that devices which know their face show their card. Only they can set it. */
   showsCardOnRobots?: boolean;
+  /** Whether fixed cameras may recognise the person, missing when they never said (decision 0023). Only they can set it. */
+  coversCameras?: boolean;
   /** When the device was last asked to collect consent. */
   askedAt?: string;
   consentedAt?: string;
@@ -612,6 +614,7 @@ export const API_SCOPES = [
   "alerts:read",
   "ai:shell",
   "doors:override",
+  "devices:listen",
 ] as const;
 
 export type ApiScope = (typeof API_SCOPES)[number];
@@ -728,3 +731,13 @@ export interface Door {
 }
 
 export type DoorRequest = Pick<Door, "name" | "siteId" | "requiredLevelIds" | "cameraDeviceId">;
+
+/** Something said near a device, as the server heard it (decision 0023). */
+export interface TranscriptLine {
+  /** Rises with every line, to ask only for what is new. */
+  seq: number;
+  deviceId: string;
+  /** When the words ended, ISO 8601. */
+  at: string;
+  text: string;
+}

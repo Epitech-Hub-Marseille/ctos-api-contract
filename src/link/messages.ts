@@ -279,6 +279,8 @@ export const deviceMessage = z.discriminatedUnion("type", [
       message: z.string().max(200).optional(),
       /** True when the accepted text covers a card with photo, title, departments and clearances. */
       showsCard: z.boolean().optional(),
+      /** The consent text that was accepted says that fixed cameras recognise the person too. */
+      coversCameras: z.boolean().optional(),
     }),
   ),
   /**

@@ -559,6 +559,18 @@ paths:
         "204": { description: Saved }
         "400": { $ref: "#/components/responses/Error" }
         "404": { $ref: "#/components/responses/Error" }
+  /me/profile/camera-recognition:
+    put:
+      summary: Choose whether fixed cameras may recognise one's face
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { type: object, required: [allow], properties: { allow: { type: boolean } } }
+      responses:
+        "204": { description: Saved }
+        "400": { $ref: "#/components/responses/Error" }
+        "404": { $ref: "#/components/responses/Error" }
   /me/profile/display-photo:
     put:
       summary: Choose the picture shown with one's name, apart from the pictures the face is recognised from
@@ -854,7 +866,7 @@ components:
         scopes:
           type: array
           minItems: 1
-          items: { type: string, enum: [devices:read, devices:command, devices:announce, devices:screen, sounds:read, sounds:play, people:read, alerts:read, ai:shell] }
+          items: { type: string, enum: [devices:read, devices:command, devices:announce, devices:screen, sounds:read, sounds:play, people:read, alerts:read, devices:listen, doors:override, ai:shell] }
         deviceIds: { type: array, items: { type: string }, description: Limits the key to these devices }
         actions: { type: array, items: { type: string }, description: Limits devices:command to these actions }
         expiresInDays: { type: integer, minimum: 1, maximum: 365 }
