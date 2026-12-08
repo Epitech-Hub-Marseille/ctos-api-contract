@@ -486,6 +486,35 @@ paths:
       responses:
         "204": { description: Removed }
         "404": { $ref: "#/components/responses/Error" }
+  /me/profile/robot-visibility:
+    put:
+      summary: Choose whether devices that know one's face show a profile card to whoever is near them
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { type: object, required: [show], properties: { show: { type: boolean } } }
+      responses:
+        "204": { description: Saved }
+        "400": { $ref: "#/components/responses/Error" }
+        "404": { $ref: "#/components/responses/Error" }
+  /me/profile/display-photo:
+    put:
+      summary: Choose the picture shown with one's name, apart from the pictures the face is recognised from
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { type: object, required: [photo], properties: { photo: { type: string, description: A JPEG in base64, at most 40000 characters } } }
+      responses:
+        "204": { description: Saved }
+        "400": { $ref: "#/components/responses/Error" }
+        "404": { $ref: "#/components/responses/Error" }
+    delete:
+      summary: Go back to no display picture
+      responses:
+        "204": { description: Removed }
+        "404": { $ref: "#/components/responses/Error" }
   /me/profile/requests:
     post:
       summary: Ask for face recognition or for the deletion of one's own profile

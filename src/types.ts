@@ -141,6 +141,8 @@ export interface Person extends Omit<PersonProfile, "email"> {
   status: "profile" | "pending" | "enrolled";
   createdBy: string;
   createdAt: string;
+  /** The person allowed that devices which know their face show their card. Only they can set it. */
+  showsCardOnRobots?: boolean;
   /** When the device was last asked to collect consent. */
   askedAt?: string;
   consentedAt?: string;
@@ -148,8 +150,10 @@ export interface Person extends Omit<PersonProfile, "email"> {
   expiresAt?: string;
   /** Devices that learned the face. */
   deviceIds: string[];
-  /** JPEG, base64. Only held while the person consents. */
+  /** JPEG, base64. Taken when the person accepted on a device. Held only while they consent. Shown only as the default of displayPhoto. */
   photo?: string;
+  /** JPEG, base64. The picture the person chose to be shown by, on cards and in lists. Independent of the face, which only stands in for it when it is missing. */
+  displayPhoto?: string;
   /** Set when the server recognises faces: whether it has signatures of this person. */
   hasServerFace?: boolean;
   account?: LinkedAccount;
@@ -550,7 +554,15 @@ export type ServerMessage =
   /** What the microphone of a watched device hears, base64 PCM. Dropped when the console is slow. */
   | { type: "audio.frame"; deviceId: string; data: string }
   /** Who the server recognised in the last picture of a device. For operators and admins subscribed to it. */
-  | { type: "people.seen"; deviceId: string; at: string; personIds: string[]; unknown: number }
+  | {
+      type: "people.seen";
+      deviceId: string;
+      at: string;
+      personIds: string[];
+      unknown: number;
+      /** Where the faces are in the video, as left, top, right, bottom shares. Only for pictures taken from it. */
+      faces?: { box: [number, number, number, number]; personId?: string }[];
+    }
   /** The organisation, a plan or the infrastructure of a site changed. For operators and admins. */
   | { type: "znos.changed"; siteId?: string }
   /** Something worth a look, as it happens. Alerts about people are not sent to viewers. */

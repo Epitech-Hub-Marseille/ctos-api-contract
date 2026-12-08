@@ -80,6 +80,15 @@ const personId = z.string().regex(/^ppl-[0-9a-f]{12}$/);
 const personName = z.string().min(1).max(64);
 /** A small JPEG of the face, taken by the device when the person accepted. */
 export const MAX_PHOTO_CHARS = 40_000;
+/** A JPEG in base64. */
+const facePhoto = z.string().regex(/^\/9j\/[A-Za-z0-9+/]*={0,2}$/).max(MAX_PHOTO_CHARS);
+/** Also what a person may choose as their display picture, because the same picture goes on the card. */
+export const photoSchema = facePhoto;
+/** Departments, and clearances, a device shows on one card. */
+export const MAX_CARD_ENTRIES = 3;
+export const MAX_CARD_ENTRY_CHARS = 80;
+const cardEntry = z.string().min(1).max(MAX_CARD_ENTRY_CHARS);
+const cardClearance = z.object({ code: cardEntry, name: cardEntry, color: z.string().regex(/^#[0-9a-fA-F]{6}$/), site: cardEntry.optional() });
 
 /** Largest base64 part of a picture sent for recognition. */
 export const MAX_FACE_PART_CHARS = 40_000;
@@ -182,6 +191,22 @@ export const serverMessage = z.discriminatedUnion("type", [
       recognises: z.boolean().optional(),
     }),
   ),
+  /**
+   * What a device may show beside the face of one person, sent after people.sync and only for those
+   * who accepted a text that covers it (showsCard) or allowed it on their profile page. One message
+   * each, so the list stays within a frame.
+   */
+  envelope(
+    "people.card",
+    z.object({
+      personId,
+      title: z.string().min(1).max(64).optional(),
+      departments: z.array(cardEntry).max(MAX_CARD_ENTRIES),
+      clearances: z.array(cardClearance).max(MAX_CARD_ENTRIES),
+      /** The display picture the person chose. Never the pictures the face was learned from. */
+      photo: facePhoto.optional(),
+    }),
+  ),
   /** Answer to a face.picture without personId. failed means the device has to look for itself. */
   envelope(
     "face.seen",
@@ -250,8 +275,10 @@ export const deviceMessage = z.discriminatedUnion("type", [
     z.object({
       personId,
       outcome: z.enum(["accepted", "declined", "failed"]),
-      photo: z.string().regex(/^\/9j\/[A-Za-z0-9+/]*={0,2}$/).max(MAX_PHOTO_CHARS).optional(),
+      photo: facePhoto.optional(),
       message: z.string().max(200).optional(),
+      /** True when the accepted text covers a card with photo, title, departments and clearances. */
+      showsCard: z.boolean().optional(),
     }),
   ),
   /**
@@ -265,6 +292,8 @@ export const deviceMessage = z.discriminatedUnion("type", [
       personId: personId.optional(),
       data: z.string().regex(/^[A-Za-z0-9+/]+={0,2}$/).max(MAX_FACE_PART_CHARS),
       end: z.boolean(),
+      /** The picture is one of the video being sent, so a console can mark the faces on it. */
+      fromVideo: z.boolean().optional(),
     }),
   ),
   /** A short piece of what the microphone hears, sent only while video was asked for. */

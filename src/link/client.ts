@@ -13,7 +13,7 @@ type AudioReport = NonNullable<Report["audio"]>;
 type AudioMessage = Extract<ServerMessage, { type: "audio.talk" | "audio.clip" | "audio.announce" | "audio.stop" }>;
 type PeopleReport = NonNullable<Report["people"]>;
 type PhoneReport = NonNullable<Report["phone"]>;
-type SettingsMessage = Extract<ServerMessage, { type: "people.enrol" | "people.sync" | "phone.configure" }>;
+type SettingsMessage = Extract<ServerMessage, { type: "people.enrol" | "people.sync" | "people.card" | "phone.configure" }>;
 type Enrolment = Extract<DeviceMessage, { type: "people.enrolment" }>["payload"];
 type CommandPayload = Extract<ServerMessage, { type: "command" }>["payload"];
 type ControllerPayload = Extract<ServerMessage, { type: "session.controller" }>["payload"];
@@ -176,7 +176,7 @@ export class DeviceLinkClient {
       this.options.onAudio?.(message);
       return;
     }
-    if (message.type === "people.enrol" || message.type === "people.sync" || message.type === "phone.configure") {
+    if (message.type === "people.enrol" || message.type === "people.sync" || message.type === "people.card" || message.type === "phone.configure") {
       this.options.onSettings?.(message);
       return;
     }
