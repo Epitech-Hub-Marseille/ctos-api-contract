@@ -611,6 +611,7 @@ export const API_SCOPES = [
   "people:read",
   "alerts:read",
   "ai:shell",
+  "doors:override",
 ] as const;
 
 export type ApiScope = (typeof API_SCOPES)[number];
@@ -697,3 +698,33 @@ export interface EnrollmentRequest {
   status: EnrollmentStatus;
   requestedAt: string;
 }
+
+/** A network camera an admin adds by hand. It becomes a device with the protocol "rtsp" (decision 0021). */
+export interface RtspCameraRequest {
+  name: string;
+  /** rtsp:// or rtsps:// address of the stream, without credentials in it. */
+  url: string;
+  username?: string;
+  password?: string;
+  /** ONVIF device service of the camera, such as http://10.0.0.5/onvif/device_service. Only with it can the camera be turned. */
+  onvifUrl?: string;
+}
+
+export type DoorState = "locked" | "open";
+
+/** A pseudo door: it holds a state and who may change it, no hardware is behind it (decision 0022). */
+export interface Door {
+  id: string;
+  name: string;
+  /** Site the door stands in. Its required levels apply when the door names none. */
+  siteId?: string;
+  /** Clearance needed to open or lock it, any of these. */
+  requiredLevelIds?: string[];
+  /** Camera that looks at the door. */
+  cameraDeviceId?: string;
+  state: DoorState;
+  changedBy?: string;
+  changedAt?: string;
+}
+
+export type DoorRequest = Pick<Door, "name" | "siteId" | "requiredLevelIds" | "cameraDeviceId">;
