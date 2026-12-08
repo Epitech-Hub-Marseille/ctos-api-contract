@@ -352,13 +352,14 @@ export interface ClearanceLevel {
 export type ClearanceLevelRequest = Omit<ClearanceLevel, "id">;
 
 /** Who a level is given to. role is a ctOS group, site means the people of its departments. */
-export type ClearanceSubject = "role" | "site" | "department" | "person";
+/** api_key: an AI with a key of the control shell, which has no profile of its own (decision 0020). */
+export type ClearanceSubject = "role" | "site" | "department" | "person" | "api_key";
 
 export interface ClearanceGrant {
   id: string;
   levelId: string;
   subject: ClearanceSubject;
-  /** "viewer" or "operator" for a role, otherwise the id of the site, department or person. Admins need no grant. */
+  /** "viewer" or "operator" for a role, otherwise the id of the site, department, person or API key. Admins need no grant. */
   subjectId: string;
   /** Where it counts: one site, or every site (intersite) when left out. */
   siteId?: string;
@@ -588,6 +589,8 @@ export interface SessionUser {
   displayName: string;
   role: Role;
   provider: AuthProviderId;
+  /** Set when the user is an API key, so clearance can be granted to that key alone. */
+  apiKeyId?: string;
 }
 
 export interface LoginResponse {
@@ -607,6 +610,7 @@ export const API_SCOPES = [
   "sounds:play",
   "people:read",
   "alerts:read",
+  "ai:shell",
 ] as const;
 
 export type ApiScope = (typeof API_SCOPES)[number];
@@ -644,6 +648,25 @@ export interface ApiKeyRequest {
 /** The answer to creating a key: the only time the secret is shown. */
 export interface CreatedApiKey extends ApiKey {
   secret: string;
+}
+
+/** One AI as the admins see it: a key with the scope ai:shell, and what it has open now. */
+export interface AiSessionSummary {
+  /** The id of the key, and so of the AI. */
+  id: string;
+  name: string;
+  createdBy: string;
+  /** Acted in the last two minutes. */
+  isOnline: boolean;
+  lastActivityAt?: string;
+  openedDevices: Array<{ id: string; name: string }>;
+  /** Ids of the devices whose camera it watches. */
+  cameras: string[];
+  /** The last line it typed in the shell. */
+  lastCommand?: string;
+  /** Lines of communication kept. */
+  lines: number;
+  expiresAt: string;
 }
 
 export type EnrollmentStatus = "pending" | "active" | "denied" | "revoked" | "expired" | "unknown";
