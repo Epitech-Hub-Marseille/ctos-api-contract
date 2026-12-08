@@ -597,6 +597,55 @@ export interface LoginResponse {
   user: SessionUser;
 }
 
+/** What an API key may do. Each scope opens one kind of call, nothing else is open to a key. */
+export const API_SCOPES = [
+  "devices:read",
+  "devices:command",
+  "devices:announce",
+  "devices:screen",
+  "sounds:read",
+  "sounds:play",
+  "people:read",
+  "alerts:read",
+] as const;
+
+export type ApiScope = (typeof API_SCOPES)[number];
+
+/** Begins every key, so a leaked one is easy to spot and to search for in code. */
+export const API_KEY_PREFIX = "ctos_";
+
+/** A key for programs that are not a signed-in person: scripts, and AI models through MCP. Never holds the secret. */
+export interface ApiKey {
+  id: string;
+  name: string;
+  /** The first characters of the secret, to tell keys apart. */
+  prefix: string;
+  scopes: ApiScope[];
+  /** When set, the key only sees and drives these devices. */
+  deviceIds?: string[];
+  /** When set, devices:command only sends these actions, such as "speak". */
+  actions?: string[];
+  createdBy: string;
+  createdAt: string;
+  expiresAt: string;
+  lastUsedAt?: string;
+  revokedAt?: string;
+}
+
+export interface ApiKeyRequest {
+  name: string;
+  scopes: ApiScope[];
+  deviceIds?: string[];
+  actions?: string[];
+  /** A key always ends, at most after a year. */
+  expiresInDays: number;
+}
+
+/** The answer to creating a key: the only time the secret is shown. */
+export interface CreatedApiKey extends ApiKey {
+  secret: string;
+}
+
 export type EnrollmentStatus = "pending" | "active" | "denied" | "revoked" | "expired" | "unknown";
 
 export type DirectoryProviderId = Exclude<AuthProviderId, "local">;

@@ -193,6 +193,50 @@ paths:
               schema: { $ref: "#/components/schemas/EnrollmentRequest" }
         "403": { $ref: "#/components/responses/Error" }
         "404": { $ref: "#/components/responses/Error" }
+  /admin/api-keys:
+    get:
+      summary: API keys, without their secrets (admin)
+      responses:
+        "200":
+          description: Keys, the newest first
+          content:
+            application/json:
+              schema: { type: array, items: { $ref: "#/components/schemas/ApiKey" } }
+        "403": { $ref: "#/components/responses/Error" }
+    post:
+      summary: Create an API key (admin). The secret is in the answer and never again
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: "#/components/schemas/ApiKeyRequest" }
+      responses:
+        "201":
+          description: Created
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/CreatedApiKey" }
+        "400": { $ref: "#/components/responses/Error" }
+        "403": { $ref: "#/components/responses/Error" }
+  /admin/api-keys/{keyId}/revoke:
+    post:
+      summary: Stop an API key at once (admin)
+      parameters: [{ name: keyId, in: path, required: true, schema: { type: string } }]
+      responses:
+        "200":
+          description: The key, revoked
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/ApiKey" }
+        "404": { $ref: "#/components/responses/Error" }
+  /admin/api-keys/{keyId}:
+    delete:
+      summary: Delete the record of a revoked or ended key (admin)
+      parameters: [{ name: keyId, in: path, required: true, schema: { type: string } }]
+      responses:
+        "204": { description: Deleted }
+        "400": { $ref: "#/components/responses/Error" }
+        "404": { $ref: "#/components/responses/Error" }
   /admin/groups:
     get:
       summary: Directory groups allowed to sign in (admin)
@@ -785,6 +829,40 @@ components:
         group: { type: string, maxLength: 256 }
         role: { type: string, enum: [viewer, operator, admin] }
         label: { type: string, maxLength: 64 }
+    ApiKeyRequest:
+      type: object
+      required: [name, scopes, expiresInDays]
+      properties:
+        name: { type: string, maxLength: 64 }
+        scopes:
+          type: array
+          minItems: 1
+          items: { type: string, enum: [devices:read, devices:command, devices:announce, devices:screen, sounds:read, sounds:play, people:read, alerts:read] }
+        deviceIds: { type: array, items: { type: string }, description: Limits the key to these devices }
+        actions: { type: array, items: { type: string }, description: Limits devices:command to these actions }
+        expiresInDays: { type: integer, minimum: 1, maximum: 365 }
+    ApiKey:
+      type: object
+      required: [id, name, prefix, scopes, createdBy, createdAt, expiresAt]
+      properties:
+        id: { type: string }
+        name: { type: string }
+        prefix: { type: string }
+        scopes: { type: array, items: { type: string } }
+        deviceIds: { type: array, items: { type: string } }
+        actions: { type: array, items: { type: string } }
+        createdBy: { type: string }
+        createdAt: { type: string, format: date-time }
+        expiresAt: { type: string, format: date-time }
+        lastUsedAt: { type: string, format: date-time }
+        revokedAt: { type: string, format: date-time }
+    CreatedApiKey:
+      allOf:
+        - { $ref: "#/components/schemas/ApiKey" }
+        - type: object
+          required: [secret]
+          properties:
+            secret: { type: string, description: Starts with ctos_. Send it as a bearer token }
     GroupGrant:
       allOf:
         - { $ref: "#/components/schemas/GroupGrantRequest" }
