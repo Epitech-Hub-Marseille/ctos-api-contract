@@ -443,7 +443,7 @@ paths:
         "403": { $ref: "#/components/responses/Error" }
   /devices/{deviceId}/announcement:
     post:
-      summary: Say typed text on a device in the announcer voice (operator or admin). Takes control.
+      summary: Say typed text on a device (operator or admin), in the announcer voice unless another is chosen. Takes control.
       parameters: [{ $ref: "#/components/parameters/deviceId" }]
       requestBody:
         required: true
@@ -452,11 +452,73 @@ paths:
             schema:
               type: object
               required: [text]
-              properties: { text: { type: string, maxLength: 300 } }
+              properties:
+                text: { type: string, maxLength: 300 }
+                voice: { enum: [monika] }
       responses:
         "204": { description: Accepted, the speech follows }
         "403": { $ref: "#/components/responses/Error" }
         "409": { $ref: "#/components/responses/Error" }
+        "503": { $ref: "#/components/responses/Error" }
+  /devices/{deviceId}/volumes:
+    parameters:
+      - { name: deviceId, in: path, required: true, schema: { type: string } }
+    get:
+      summary: How loud each kind of sound is on a device, in percent of normal (operator or admin)
+      responses:
+        "200":
+          description: The four volumes
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  critical: { type: integer, minimum: 200, maximum: 300 }
+                  normal: { type: integer, minimum: 10, maximum: 300 }
+                  monika: { type: integer, minimum: 10, maximum: 300 }
+                  soundboard: { type: integer, minimum: 10, maximum: 300 }
+    put:
+      summary: Change one or more volumes of a device (operator or admin). Critical announcements cannot go under 200.
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              additionalProperties: false
+              properties:
+                critical: { type: integer, minimum: 200, maximum: 300 }
+                normal: { type: integer, minimum: 10, maximum: 300 }
+                monika: { type: integer, minimum: 10, maximum: 300 }
+                soundboard: { type: integer, minimum: 10, maximum: 300 }
+      responses:
+        "204": { description: Saved }
+        "400": { $ref: "#/components/responses/Error" }
+        "404": { $ref: "#/components/responses/Error" }
+  /speech/preview:
+    post:
+      summary: What typed text would sound like on a device, without sending it to one (operator or admin).
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [text]
+              properties:
+                text: { type: string, maxLength: 300 }
+                voice: { enum: [monika] }
+      responses:
+        "200":
+          description: The sound, 16 bit little endian PCM, mono, base64
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  pcm: { type: string }
+                  sampleRate: { type: integer }
+        "403": { $ref: "#/components/responses/Error" }
         "503": { $ref: "#/components/responses/Error" }
   /announcements:
     post:
@@ -570,6 +632,31 @@ paths:
       responses:
         "204": { description: Saved }
         "400": { $ref: "#/components/responses/Error" }
+        "404": { $ref: "#/components/responses/Error" }
+  /assistants:
+    get:
+      summary: The assistants a person can write to
+      responses:
+        "200": { description: A list of id and name }
+  /assistants/{aiId}/messages:
+    parameters:
+      - { name: aiId, in: path, required: true, schema: { type: string } }
+    get:
+      summary: One's own conversation with an assistant, after the message numbered after
+      parameters:
+        - { name: after, in: query, schema: { type: integer, minimum: 0 } }
+      responses:
+        "200": { description: A list of AssistantMessage }
+        "404": { $ref: "#/components/responses/Error" }
+    post:
+      summary: Write to an assistant
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { type: object, required: [text], properties: { text: { type: string, maxLength: 2000 } } }
+      responses:
+        "201": { description: The AssistantMessage }
         "404": { $ref: "#/components/responses/Error" }
   /me/profile/display-photo:
     put:
@@ -866,7 +953,7 @@ components:
         scopes:
           type: array
           minItems: 1
-          items: { type: string, enum: [devices:read, devices:command, devices:announce, devices:screen, sounds:read, sounds:play, people:read, alerts:read, devices:listen, doors:override, ai:shell] }
+          items: { type: string, enum: [devices:read, devices:command, devices:announce, devices:screen, sounds:read, sounds:play, people:read, alerts:read, devices:listen, doors:override, ai:shell, ai:messages] }
         deviceIds: { type: array, items: { type: string }, description: Limits the key to these devices }
         actions: { type: array, items: { type: string }, description: Limits devices:command to these actions }
         expiresInDays: { type: integer, minimum: 1, maximum: 365 }

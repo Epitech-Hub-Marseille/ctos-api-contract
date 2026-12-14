@@ -615,6 +615,7 @@ export const API_SCOPES = [
   "ai:shell",
   "doors:override",
   "devices:listen",
+  "ai:messages",
 ] as const;
 
 export type ApiScope = (typeof API_SCOPES)[number];
@@ -739,5 +740,22 @@ export interface TranscriptLine {
   deviceId: string;
   /** When the words ended, ISO 8601. */
   at: string;
+  text: string;
+}
+
+/** An AI people can write to: a key with the scopes ai:shell and ai:messages. Its id is the id of the key. */
+export interface Assistant {
+  id: string;
+  name: string;
+}
+
+/** One line of text between a signed-in person and an AI (decision 0024). The person is named on both directions. */
+export interface AssistantMessage {
+  seq: number;
+  at: string;
+  direction: "to_assistant" | "from_assistant";
+  username: string;
+  displayName: string;
+  role: Role;
   text: string;
 }
