@@ -616,6 +616,8 @@ export const API_SCOPES = [
   "doors:override",
   "devices:listen",
   "ai:messages",
+  "map:read",
+  "map:navigate",
 ] as const;
 
 export type ApiScope = (typeof API_SCOPES)[number];
