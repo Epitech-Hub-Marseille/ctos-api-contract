@@ -142,3 +142,47 @@ describe("people and phone messages", () => {
     expect(parseServerMessage(envelope("phone.configure", { account: { ...account, username: "6001\r\nVia: x" } })).ok).toBe(false);
   });
 });
+
+describe("map and AI request messages", () => {
+  const plan = {
+    version: 2,
+    levels: [{ id: "G", name: "Rez-de-chaussée", order: 0, width: 69.14, height: 62.09 }],
+    places: [{ id: "hall", name: "Hall", kind: "room", levelId: "G", polygon: [[0, 0], [4, 0], [4, 3]] }],
+    dock: { levelId: "G", x: 1, y: 1 },
+  };
+
+  it("accepts_a_plan_and_rejects_an_outline_without_area", () => {
+    expect(parseServerMessage(envelope("map.plan", plan)).ok).toBe(true);
+    expect(parseServerMessage(envelope("map.plan", { ...plan, places: [{ ...plan.places[0], polygon: [[0, 0], [1, 1]] }] })).ok).toBe(false);
+  });
+  it("accepts_a_request_for_an_ai_and_its_answer", () => {
+    expect(parseDeviceMessage(envelope("ai.request", {})).ok).toBe(true);
+    expect(parseDeviceMessage(envelope("ai.request", { note: "x".repeat(201) })).ok).toBe(false);
+    expect(parseServerMessage(envelope("ai.requested", { status: "wait", waitSeconds: 20 })).ok).toBe(true);
+    expect(parseServerMessage(envelope("ai.requested", { status: "maybe" })).ok).toBe(false);
+  });
+});
+
+describe("maintenance code messages", () => {
+  it("accepts_eight_digits_and_nothing_else", () => {
+    expect(parseDeviceMessage(envelope("maintenance.verify", { code: "12345678" })).ok).toBe(true);
+    for (const code of ["1234567", "123456789", "1234 5678", "abcdefgh", "1234567a"]) {
+      expect(parseDeviceMessage(envelope("maintenance.verify", { code })).ok).toBe(false);
+    }
+  });
+  it("accepts_the_answers", () => {
+    expect(parseServerMessage(envelope("maintenance.checked", { ok: true, name: "Camille" })).ok).toBe(true);
+    expect(parseServerMessage(envelope("maintenance.checked", { ok: false, waitSeconds: 300 })).ok).toBe(true);
+  });
+});
+
+describe("emergency messages", () => {
+  it("carries the state and the notice to a device", () => {
+    for (const kind of ["none", "ai-shutdown", "lockdown"]) {
+      expect(parseServerMessage(envelope("emergency.state", { kind })).ok).toBe(true);
+    }
+    expect(parseServerMessage(envelope("emergency.state", { kind: "fire" })).ok).toBe(false);
+    expect(parseServerMessage(envelope("emergency.notice", { kind: "lockdown" })).ok).toBe(true);
+    expect(parseServerMessage(envelope("emergency.notice", {})).ok).toBe(false);
+  });
+});

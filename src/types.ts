@@ -15,7 +15,7 @@ export interface Device {
   /** Latest connections and disconnections, newest first. Kept in memory by the server. */
   connectionLog?: ConnectionEvent[];
   /** Who is in control of the device, absent when nobody is. */
-  controller?: { username: string; displayName: string };
+  controller?: { username: string; displayName: string; /** An AI agent: shown as a pin, not as a takeover. */ isAgent?: boolean };
 }
 
 export interface ConnectionEvent {
@@ -184,6 +184,30 @@ export interface ProfileRequest {
   requestedAt: string;
   handledBy?: string;
   handledAt?: string;
+}
+
+/** The two emergencies of the server, or none (decision 0028). */
+export type EmergencyKind = "ai-shutdown" | "lockdown";
+export interface EmergencyState {
+  kind: EmergencyKind | "none";
+  /** ISO 8601, when it began. */
+  since?: string;
+  /** Who started it. */
+  by?: string;
+}
+
+/** The Security Execution Key of an admin: the code that starts or ends an emergency (decision 0028). */
+export interface SecurityKey {
+  /** Twelve digits. Secret. */
+  key: string;
+  issuedAt: string;
+}
+
+/** The code an operator or admin types on a robot to open its preferences (decision 0027). */
+export interface MaintenanceCode {
+  /** Eight digits. Secret: it identifies the person to every robot. */
+  code: string;
+  issuedAt: string;
 }
 
 /** What a signed-in user sees about themselves. */
@@ -526,6 +550,8 @@ export interface ApiError {
     | "password_change_required"
     | "rate_limited"
     | "auth_unavailable"
+    | "lockdown"
+    | "ai_isolated"
     | "internal_error";
   message: string;
 }
@@ -618,6 +644,8 @@ export const API_SCOPES = [
   "ai:messages",
   "map:read",
   "map:navigate",
+  /** Open ctOS screens on the devices of the campus and draw on them (decision 0030). */
+  "campus:screens",
 ] as const;
 
 export type ApiScope = (typeof API_SCOPES)[number];
