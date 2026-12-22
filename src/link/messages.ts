@@ -146,6 +146,10 @@ const envelope = <T extends string, P extends z.ZodTypeAny>(type: T, payload: P)
     payload,
   });
 
+const MAX_PLAN_LEVELS = 8;
+const MAX_PLAN_PLACES = 200;
+const MAX_PLAN_VERTICES = 64;
+
 export const serverMessage = z.discriminatedUnion("type", [
   envelope("session.ready", z.object({ serverTime: z.number().int() })),
   /**
@@ -212,6 +216,63 @@ export const serverMessage = z.discriminatedUnion("type", [
     "face.seen",
     z.object({ ref: z.number().int().min(0), failed: z.boolean().optional(), faces: z.array(seenFace).max(MAX_FACES_PER_PICTURE) }),
   ),
+  /**
+   * The building as outlines, for the screen of the device: no pictures, so it fits a frame. Sent after
+   * session.ready and drawn with the position the device already knows (decision 0018 of the device).
+   * Lengths in metres, x to the right and y upwards from the bottom left of each level.
+   */
+  envelope(
+    "map.plan",
+    z.object({
+      version: z.number().int(),
+      levels: z.array(z.object({
+        id: z.string().min(1).max(16),
+        name: z.string().max(64),
+        order: z.number().int(),
+        width: z.number().positive().max(1_000),
+        height: z.number().positive().max(1_000),
+      })).max(MAX_PLAN_LEVELS),
+      places: z.array(z.object({
+        id: z.string().min(1).max(64),
+        name: z.string().max(64),
+        kind: z.string().max(16),
+        levelId: z.string().min(1).max(16),
+        polygon: z.array(z.tuple([z.number(), z.number()])).min(3).max(MAX_PLAN_VERTICES),
+      })).max(MAX_PLAN_PLACES),
+      dock: z.object({ levelId: z.string().max(16), x: z.number(), y: z.number() }).optional(),
+    }),
+  ),
+  /**
+   * The emergency of the server: none, the AI network is isolated, or everything is locked down. Sent after
+   * session.ready and whenever it changes. The device shows the message and plays the alarm until none (decision 0028).
+   */
+  envelope(
+    "emergency.state",
+    z.object({ kind: z.enum(["none", "ai-shutdown", "lockdown"]), sinceMs: z.number().int().optional() }),
+  ),
+  /** Somebody is about to enter the code of this emergency procedure: the device warns the people near it. Nothing has happened yet. */
+  envelope("emergency.notice", z.object({ kind: z.enum(["ai-shutdown", "lockdown"]) })),
+  /** The answer to maintenance.verify. A valid code names the person, a refused one may say how long to wait. */
+  envelope(
+    "maintenance.checked",
+    z.object({
+      ok: z.boolean(),
+      /** Who the code belongs to, with ok. */
+      name: z.string().max(64).optional(),
+      /** Too many wrong codes: no code is looked at for this long. */
+      waitSeconds: z.number().int().min(0).optional(),
+    }),
+  ),
+  /** What became of an ai.request, so the screen can say so. */
+  envelope(
+    "ai.requested",
+    z.object({
+      /** sent: written to the AIs that can be reached. none: no AI is set up to receive it. wait: asked too soon after the last one. */
+      status: z.enum(["sent", "none", "wait"]),
+      listeners: z.number().int().min(0).optional(),
+      waitSeconds: z.number().int().min(0).optional(),
+    }),
+  ),
   /** The SIP account to register, or null to stop. The device keeps it in memory only. */
   envelope("phone.configure", z.object({ account: phoneAccount.nullable() })),
   /**
@@ -220,7 +281,13 @@ export const serverMessage = z.discriminatedUnion("type", [
    */
   envelope(
     "session.controller",
-    z.object({ active: z.boolean(), userName: z.string().max(64), role: z.enum(["viewer", "operator", "admin"]) }),
+    z.object({
+      active: z.boolean(),
+      userName: z.string().max(64),
+      role: z.enum(["viewer", "operator", "admin"]),
+      /** An AI agent drives: the device shows a blinking pin instead of the override screen. */
+      isAgent: z.boolean().optional(),
+    }),
   ),
   envelope(
     "command",
@@ -298,6 +365,16 @@ export const deviceMessage = z.discriminatedUnion("type", [
       fromVideo: z.boolean().optional(),
     }),
   ),
+  /**
+   * Somebody at the device typed a maintenance code to open its preferences. The code belongs to one
+   * operator or admin and is shown on their profile page. Answered with maintenance.checked.
+   */
+  envelope("maintenance.verify", z.object({ code: z.string().regex(/^[0-9]{8}$/) })),
+  /**
+   * Somebody at the device asks for an AI to come and interact with them (the wake-up button). The
+   * server writes it to the AIs that can receive messages and answers with ai.requested.
+   */
+  envelope("ai.request", z.object({ note: z.string().max(200).optional() })),
   /** A short piece of what the microphone hears, sent only while video was asked for. */
   envelope("audio.frame", z.object({ data: audioData })),
   envelope(

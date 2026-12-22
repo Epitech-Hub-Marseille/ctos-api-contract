@@ -1122,7 +1122,7 @@ components:
         controller:
           type: object
           required: [username, displayName]
-          properties: { username: { type: string }, displayName: { type: string } }
+          properties: { username: { type: string }, displayName: { type: string }, isAgent: { type: boolean, description: "An AI agent, shown as a pin and not as a takeover" } }
         connectionLog:
           type: array
           description: Latest connections and disconnections, newest first

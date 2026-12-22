@@ -180,7 +180,8 @@ export class DeviceLinkClient {
       this.options.onSettings?.(message);
       return;
     }
-    if (message.type === "face.seen") return; // the simulated device sends no pictures
+    if (message.type === "face.seen" || message.type === "map.plan" || message.type === "ai.requested" || message.type === "maintenance.checked"
+      || message.type === "emergency.state" || message.type === "emergency.notice") return; // the simulated device has no screen
     if (message.type === "session.controller") {
       this.options.onController?.(message.payload);
       return;
